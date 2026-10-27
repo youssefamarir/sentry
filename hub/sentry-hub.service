@@ -1,0 +1,17 @@
+[Unit]
+Description=SENTRY Hub touchscreen application
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=environmentalhub
+WorkingDirectory=/home/environmentalhub/sentry-hub
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=/home/environmentalhub/.Xauthority
+ExecStart=/home/environmentalhub/sentry-hub/venv/bin/python /home/environmentalhub/sentry-hub/hub_app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

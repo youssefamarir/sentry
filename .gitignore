@@ -1,0 +1,9 @@
+# hub
+hub/sentry.db
+hub/__pycache__/
+*.pyc
+*.bak
+# node build
+node/.pio/
+node/managed_components/
+node/sdkconfig.*.old

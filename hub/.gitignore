@@ -1,0 +1,4 @@
+sentry.db
+*.bak
+__pycache__/
+*.pyc

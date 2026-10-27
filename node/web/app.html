@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0A0A0B">
+<title>SENTRY</title>
+<style>
+:root{--bg:#0A0A0B;--p1:#131418;--p2:#0E0F12;--line:#26282F;--gold:#E0B54F;--gold-hi:#FFD98A;--text:#F2F4F7;--mut:#A3A9B4;--dim:#6C727D;
+--ok:#5CE08E;--warn:#FFB020;--bad:#FF4D4D;--info:#3DD6FF;--temp:#FF8A3D;--hum:#3DD6FF;--pres:#5CF08A;--air:#FFD23D;--smk:#FF4D6D;--net:#9A7CFF;--hub:#3DFFD0;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--gold-hi)}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#121317,#0A0A0B);border-bottom:1px solid #3A3220}
+.hb{display:flex;align-items:center;gap:12px;padding:12px 18px;max-width:1180px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand b{font-size:19px;letter-spacing:.18em;color:var(--gold-hi)}
+.brand span{color:var(--mut);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;color:var(--mut);white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.chip.ok i{background:var(--ok)}.chip.warn i{background:var(--warn)}.chip.bad i{background:var(--bad)}
+.chip.alert{border-color:var(--warn);color:var(--warn);cursor:pointer}.chip.alert.crit{border-color:var(--bad);color:var(--bad)}
+#clock{font-family:var(--mono);color:var(--gold);font-size:14px}
+nav{display:flex;gap:4px;padding:0 12px;max-width:1180px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;padding:10px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--gold-hi);border-bottom-color:var(--gold)}
+nav button .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--warn);color:#000;font-size:11px;font-weight:700}
+main{max-width:1180px;margin:0 auto;padding:18px}
+section{display:none}section.on{display:block}
+h2{font-size:20px;font-weight:600;margin:4px 0 14px;color:var(--gold-hi)}
+h3{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.g2w{grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+.g2{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.card{background:linear-gradient(180deg,var(--p1),var(--p2));border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.tile{position:relative;padding-left:20px;cursor:pointer}
+.tile::before{content:"";position:absolute;left:10px;top:16px;bottom:16px;width:3px;border-radius:2px;background:var(--acc,var(--gold))}
+.tile .k{font-size:12px;letter-spacing:.1em;color:var(--acc,var(--gold));font-weight:600}
+.tile .v{font-size:34px;font-weight:600;margin:2px 0;font-variant-numeric:tabular-nums}
+.tile .s{font-size:13px;color:var(--mut)}
+.tile .s.bad{color:var(--bad)}.tile .s.warn{color:var(--warn)}.tile .s.ok{color:var(--ok)}
+.banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--r);margin-bottom:14px;border:1px solid;cursor:pointer}
+.banner.ok{border-color:#2A5A3B;background:#0F1F15;color:var(--ok);cursor:default}
+.banner.warn{border-color:#6A4B10;background:#1F1708;color:var(--warn)}
+.banner.bad{border-color:#6A1F1F;background:#200C0C;color:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(180deg,#221E14,#15130D);border:1px solid var(--gold);color:var(--gold-hi);
+border-radius:10px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+.btn:hover{background:#2A2416}.btn.pri{background:linear-gradient(180deg,var(--gold),#A8842F);color:#000;font-weight:600}
+.btn.red{border-color:var(--bad);color:#FFB0B0}.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.seg button{background:none;border:0;color:var(--mut);font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}
+.seg button.on{background:var(--gold);color:#000;font-weight:600}
+.ev{display:grid;grid-template-columns:4px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;
+background:var(--p1);margin-bottom:8px;cursor:pointer}
+.ev .bar{align-self:stretch;border-radius:2px}
+.ev .t{font-weight:600}.ev .m{font-size:13px;color:var(--mut)}.ev .st{font-size:12px;text-align:right;color:var(--dim)}
+.ev.cl .t{color:var(--mut)}.ev.cl .bar{opacity:.4}
+.ev .more{grid-column:2/4;display:none;font-size:14px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.ev.open .more{display:block}
+.more b{display:block;font-size:11px;letter-spacing:.12em;color:var(--gold-hi);margin:8px 0 2px}
+.mc{border-left:3px solid var(--warn);margin-bottom:10px}.mc.now{border-left-color:var(--bad)}.mc.okc{border-left-color:var(--ok)}
+.mc h4{font-size:16px;margin-bottom:6px}.mc p{font-size:14px;margin:4px 0}.mc p b{color:var(--gold-hi);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid #1B1D22;vertical-align:top}
+.sev{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:6px}
+.sev.s2{background:#3A1010;color:var(--bad)}.sev.s1{background:#3A2A08;color:var(--warn)}.sev.s0{background:#0B2A33;color:var(--info)}
+pre{font-family:var(--mono);font-size:13px;background:#08090B;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;min-height:120px;color:#DDE3EA}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;background:#0B0C0F;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 11px;font:inherit}
+input:focus,select:focus{outline:none;border-color:var(--gold)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.msg{font-size:14px;margin-top:10px;min-height:20px}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.chart{width:100%;height:170px;display:block}
+.hhead{justify-content:space-between;align-items:center;margin:18px 0 10px}
+.hc{border-top:3px solid var(--c)}.hc h3{color:var(--c);margin:0}
+.hct{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
+.hcs{font-size:12px;color:var(--mut);white-space:nowrap}
+.hcharts .chart{height:150px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin-top:6px}
+.sig{display:inline-block;width:46px;height:6px;border-radius:3px;background:#2A2D36;vertical-align:middle;margin-right:6px;overflow:hidden}
+.sig i{display:block;height:100%}
+.guide{display:grid;grid-template-columns:220px 1fr;gap:22px}
+.toc{position:sticky;top:110px;align-self:start;font-size:14px}
+.toc a{display:block;color:var(--mut);text-decoration:none;padding:5px 10px;border-left:2px solid var(--line)}
+.toc a:hover{color:var(--gold-hi);border-left-color:var(--gold)}
+.doc h3{font-size:18px;letter-spacing:0;text-transform:none;color:var(--gold-hi);margin:26px 0 8px;padding-top:6px}
+.doc h3:first-child{margin-top:0}
+.doc p,.doc li{font-size:15px;color:#DCE1E8;margin:6px 0}
+.doc ol,.doc ul{padding-left:22px}
+.doc code{font-family:var(--mono);font-size:13px;background:#191B20;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.doc pre{min-height:0}
+.empty{text-align:center;padding:34px 10px;color:var(--mut)}
+.empty .big{font-size:20px;color:var(--text);margin:6px 0}
+.empty .ic{font-size:40px;color:var(--ok)}
+@media (max-width:760px){.guide{grid-template-columns:1fr}.toc{position:static;display:flex;flex-wrap:wrap;gap:4px}.toc a{border:1px solid var(--line);border-radius:8px}
+.f2{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr;gap:10px}.g2w{grid-template-columns:1fr}.hcharts{grid-template-columns:1fr}.tile{padding:12px 12px 12px 18px}.tile::before{left:8px;top:12px;bottom:12px}.tile .s{font-size:12px}.hb{flex-wrap:wrap}.brand span{display:none}main{padding:14px}.tile .v{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="hb">
+  <div class="brand">
+   <svg width="30" height="34" viewBox="0 0 150 176" aria-hidden="true"><path d="M10 8h130v62l-4 30-12 26-20 22-29 22-29-22-20-22-12-26-4-30z" fill="#E6C478"/><path d="M18 16h114v54l-4 27-11 24-18 20-24 19-24-19-18-20-11-24-4-27z" fill="#0C0D11"/><path d="M44 64a31 26 0 0 1 62 0v68H44z" fill="#E6C478"/><path d="M75 38a31 26 0 0 1 31 26v68H75z" fill="#A8842F"/><rect x="50" y="72" width="50" height="8" rx="3" fill="#0C0D11"/><g fill="#0C0D11"><circle cx="60" cy="96" r="2.5"/><circle cx="66" cy="96" r="2.5"/><circle cx="60" cy="104" r="2.5"/><circle cx="66" cy="104" r="2.5"/><circle cx="84" cy="96" r="2.5"/><circle cx="90" cy="96" r="2.5"/><circle cx="84" cy="104" r="2.5"/><circle cx="90" cy="104" r="2.5"/></g></svg>
+   <b>SENTRY</b><span id="node">environmental node</span>
+  </div>
+  <span class="chip alert" id="cAlert" hidden></span>
+  <span class="chip" id="cWifi"><i></i>Wi-Fi</span>
+  <span class="chip" id="cHub"><i></i>Hub</span>
+  <span id="clock">--:--</span>
+ </div>
+ <nav id="tabs">
+  <button data-t="overview" class="on">Overview</button>
+  <button data-t="warnings">Warnings<span class="n" id="nWarn" hidden></span></button>
+  <button data-t="network">Network</button>
+  <button data-t="email">Email alerts</button>
+  <button data-t="camera">Camera</button>
+  <button data-t="settings">Settings</button>
+  <button data-t="guide">Guide</button>
+ </nav>
+</header>
+<main>
+
+<!-- OVERVIEW -->
+<section id="overview" class="on">
+ <div class="banner ok" id="ovBanner">&#10003; All readings normal</div>
+ <div class="grid g3" id="tiles"></div>
+ <div class="row hhead"><h3 style="margin:0">History</h3>
+  <div class="seg" id="rng" style="margin:0"><button data-h="24" class="on">24 h</button><button data-h="168">7 d</button><button data-h="720">30 d</button></div></div>
+ <div class="grid g3 hcharts">
+  <div class="card hc" style="--c:var(--temp)"><div class="hct"><h3>Temperature</h3><span class="hcs" id="hsT"></span></div><canvas class="chart" id="chT"></canvas></div>
+  <div class="card hc" style="--c:var(--hum)"><div class="hct"><h3>Humidity</h3><span class="hcs" id="hsH"></span></div><canvas class="chart" id="chH"></canvas></div>
+  <div class="card hc" style="--c:var(--air)"><div class="hct"><h3>Air quality (IAQ)</h3><span class="hcs" id="hsA"></span></div><canvas class="chart" id="chA"></canvas></div>
+  <div class="card hc" style="--c:var(--smk)"><div class="hct"><h3>Smoke</h3><span class="hcs" id="hsS"></span></div><canvas class="chart" id="chS"></canvas></div>
+  <div class="card hc" style="--c:var(--pres)"><div class="hct"><h3>Pressure</h3><span class="hcs" id="hsP"></span></div><canvas class="chart" id="chP"></canvas></div>
+ </div>
+ <div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3>Latency</h3><span class="note" style="margin:0" id="latNote"></span></div>
+  <div class="grid g2w" style="gap:20px">
+   <dl class="kv" id="latKv"></dl>
+   <div><canvas class="chart" id="ch3" style="height:140px"></canvas>
+   <div class="legend"><span style="color:var(--hub)">&#9644; Node &rarr; hub (MQTT ack)</span><span style="color:var(--gold-hi)">&#9644; Dashboard round trip</span></div></div>
+  </div></div>
+ <div class="grid g2w" style="margin-top:14px">
+  <div class="card"><h3>Node</h3><dl class="kv" id="ovNode"></dl></div>
+  <div class="card"><h3>Quick actions</h3><div class="row">
+   <button class="btn" onclick="get('/api/buzz')">&#128276; Test buzzer</button>
+   <button class="btn" id="muteBtn">Mute</button>
+   <button class="btn" onclick="tab('network')">Network tests</button>
+   <button class="btn" onclick="tab('guide')">Open guide</button></div>
+   <p class="note" id="ovPredict"></p></div>
+ </div>
+</section>
+
+<!-- WARNINGS -->
+<section id="warnings">
+ <div class="row" style="justify-content:space-between"><div class="seg" id="wSeg"><button data-w="a" class="on">Active</button><button data-w="h">History</button><button data-w="m">Maintenance</button><button data-w="r">All warning types</button></div>
+ <button class="btn red" id="clearLog" style="margin-bottom:14px">Clear log</button></div>
+ <div id="wBody"></div>
+</section>
+
+<!-- NETWORK -->
+<section id="network">
+ <div class="grid g2">
+  <div class="card"><h3>Wi-Fi</h3><dl class="kv" id="nWifi"></dl></div>
+  <div class="card"><h3>Change Wi-Fi network</h3>
+   <div class="row"><button class="btn" id="scanBtn">Scan for networks</button><span class="note" id="scanNote" style="margin:0">2.4 GHz only</span></div>
+   <table style="margin-top:10px"><thead><tr><th>Network</th><th>Signal</th><th>Ch</th><th>Security</th></tr></thead><tbody id="scanList"></tbody></table>
+   <label>Network name</label><input id="jSsid" autocomplete="off">
+   <label>Password</label><input id="jPass" type="password" autocomplete="new-password">
+   <div class="row" style="margin-top:12px"><button class="btn pri" id="joinBtn">Join</button></div>
+   <p class="msg" id="joinMsg"></p>
+   <p class="note">If it cannot join within 20 s the node goes back to the old network, so you cannot lock yourself out.</p></div>
+  <div class="card"><h3>Network tests</h3><div class="row">
+   <button class="btn" data-run="dhcp">DHCP</button><button class="btn" data-run="dns">DNS</button>
+   <button class="btn" data-run="ping">Ping</button><button class="btn" data-run="net">Internet</button></div>
+   <pre id="netOut" style="margin-top:12px">Pick a test. DHCP renews the lease (Wi-Fi drops for about a second).</pre></div>
+  <div class="card"><h3>Hub (Raspberry Pi / MQTT)</h3><dl class="kv" id="nHub"></dl><dl class="kv" id="nHubLat" style="margin-top:6px"></dl>
+   <h3 style="margin-top:18px">Wired LAN &amp; switch</h3><dl class="kv" id="nLan"></dl></div>
+  <div class="card"><h3>I2C bus (board devices)</h3><div class="row"><button class="btn" id="i2cBtn">Scan I2C bus</button></div>
+   <pre id="i2cOut" style="margin-top:12px">Expect: mux 70 (root), MCP23017 20 (ch0), BME688 76 or 77 (ch1), OV5640 camera 3C (ch2, once it has started).</pre></div>
+ </div>
+</section>
+
+<!-- EMAIL -->
+<section id="email">
+ <div class="grid g2">
+  <div class="card"><h3>Status</h3><div class="banner ok" id="emBanner" style="cursor:default">...</div><dl class="kv" id="emKv"></dl>
+   <div class="row" style="margin-top:14px"><button class="btn" id="emTest">&#9993; Send test e-mail</button></div><p class="msg" id="emTestMsg"></p></div>
+  <div class="card"><h3>Set up</h3>
+   <label>Gmail address that sends the alerts</label><input id="emUser" type="email" placeholder="name@gmail.com" autocomplete="off">
+   <label>Gmail App Password (16 letters)</label><input id="emPass" type="password" placeholder="leave empty to keep the saved one" autocomplete="new-password">
+   <label>Send alerts to</label><input id="emTo" type="email" placeholder="you@example.com" autocomplete="off">
+   <div class="f2"><div><label>SMTP server</label><input id="emHost" value="smtp.gmail.com"></div><div><label>Port (SSL)</label><input id="emPort" type="number" value="465"></div></div>
+   <div class="f2"><div><label>Alerts</label><select id="emOn"><option value="1">On</option><option value="0">Off</option></select></div>
+   <div><label>Which issues</label><select id="emLevel"><option value="1">Warnings + critical</option><option value="2">Critical only</option></select></div></div>
+   <label>"Resolved" e-mails</label><select id="emRes"><option value="1">Send when an issue clears</option><option value="0">Don't send</option></select>
+   <div class="row" style="margin-top:14px"><button class="btn pri" id="emSave">Save &amp; send test</button></div><p class="msg" id="emMsg"></p></div>
+  <div class="card"><h3>How to get a Gmail App Password</h3><ol class="doc" style="padding-left:20px">
+   <li>Sign in to the Gmail account that will <b>send</b> the alerts (a spare account is fine).</li>
+   <li>Google Account &rarr; <b>Security</b> &rarr; turn on <b>2-Step Verification</b> if it is off.</li>
+   <li>Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>, create one called <code>SENTRY</code>.</li>
+   <li>Paste the 16 letters here (spaces are fine) and press <b>Save &amp; send test</b>.</li></ol>
+   <p class="note">Limits: one e-mail per issue every 15 min, 30 per day. Each e-mail says what happened, when, the value, what to check, how to fix it and when to step in. If the node is offline, e-mails wait and go out when it reconnects.</p></div>
+ </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings">
+ <div class="grid g2">
+  <div class="card"><h3>Device</h3>
+   <div class="f2">
+    <div><label>Buzzer</label><select id="sBuzzer"><option value="1">On</option><option value="0">Muted</option></select></div>
+    <div><label>Screen brightness</label><select id="sBright"><option>100</option><option>75</option><option>50</option><option>25</option></select></div>
+    <div><label>Units</label><select id="sUnits"><option value="0">&deg;F</option><option value="1">&deg;C</option></select></div>
+    <div><label>Smoke sensitivity</label><select id="sSmoke"><option value="0">Low - fewer false alarms</option><option value="1">Medium</option><option value="2">High - alarms on the faintest smoke</option></select></div>
+    <div><label>Fan</label><select id="sFan"><option value="0">Auto</option><option value="1">On</option><option value="2">Off</option></select></div>
+    <div><label>Built-in hotspot (applies after restart)</label><select id="sAp"><option value="1">On - SENTRY-node Wi-Fi</option><option value="0">Off</option></select></div>
+    <div><label>Screen sleep</label><select id="sSleep"><option value="0">Never</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></div>
+   </div>
+   <div class="row" style="margin-top:14px"><button class="btn pri" id="sSave">Save</button></div><p class="msg" id="sMsg"></p></div>
+  <div class="card"><h3>Sensor calibration</h3>
+   <div class="f2"><div><label>Temperature offset (&deg;F)</label><input id="sToffs" type="number" step="0.1"></div>
+   <div><label>Humidity offset (% RH)</label><input id="sHoffs" type="number" step="1"></div>
+   <div><label>Pressure offset (inHg)</label><input id="sPoffs" type="number" step="0.01"></div>
+   <div><label>Air quality offset (IAQ points)</label><input id="sIaqoffs" type="number" step="1"></div></div>
+   <p class="note">Or enter what a reference shows and let the node work out the offsets (fill in any of them):</p>
+   <div class="f2"><div><label>Reference temperature (&deg;F)</label><input id="rT" type="number" step="0.1"></div>
+   <div><label>Reference humidity (%)</label><input id="rH" type="number" step="1"></div>
+   <div><label>Reference pressure (inHg)</label><input id="rP" type="number" step="0.01"></div>
+   <div><label>&nbsp;</label><button class="btn" id="wxPres" type="button">Use the weather report</button></div>
+   <div><label>Reference IAQ (another air monitor)</label><input id="rIaq" type="number" step="1"></div></div>
+   <p class="note">Weather reports give sea-level pressure; matching it makes the node read like the forecast and the Low / Normal / High labels line up. The IAQ offset shifts the index to match another BSEC-based monitor - BSEC still learns its own baseline, so only set it once the node shows <i>Calibrated (3/3)</i>. To start the air baseline over, use <i>Relearn air quality baseline</i> below.</p>
+   <div class="row" style="margin-top:12px"><button class="btn" id="calcOffs">Calculate offsets</button><button class="btn pri" id="sCalSave">Save offsets</button></div>
+   <p class="msg" id="calMsg"></p></div>
+  <div class="card"><h3>Hub &amp; weather</h3>
+   <label>Hub address (Raspberry Pi MQTT broker)</label><input id="sMqtt" placeholder="192.168.1.50 or 192.168.1.50:1883">
+   <div class="f2"><div><label>MQTT user (optional)</label><input id="sMuser" autocomplete="off"></div><div><label>MQTT password</label><input id="sMpass" type="password" autocomplete="new-password" placeholder="unchanged"></div></div>
+   <label>OpenWeatherMap API key</label><input id="sOwm" placeholder="unchanged" autocomplete="off">
+   <div class="row" style="margin-top:14px"><button class="btn pri" id="hSave">Save</button></div><p class="msg" id="hMsg"></p></div>
+  <div class="card"><h3>Maintenance actions</h3><div class="row">
+   <button class="btn" onclick="get('/api/buzz')">Test buzzer</button>
+   <button class="btn" id="tcal">Calibrate touch (on the screen)</button>
+   <button class="btn" id="iaqReset">Relearn air quality baseline</button>
+   <button class="btn red" id="reboot">Restart node</button></div>
+   <p class="msg" id="aMsg"></p></div>
+ </div>
+</section>
+
+<!-- GUIDE -->
+<section id="camera">
+ <div class="grid g2w">
+  <div class="card"><div class="row" style="justify-content:space-between"><h3>Live view</h3><span class="note" style="margin:0" id="camFps"></span></div>
+   <div id="camBox" style="background:#000;border-radius:10px;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;overflow:hidden">
+    <img id="camImg" alt="" style="width:100%;height:100%;object-fit:contain;display:none"><span id="camMsg" class="note">Press Start</span></div>
+   <div class="row" style="margin-top:12px"><button class="btn pri" id="camGo">Start</button><button class="btn" id="camSnap">Save photo</button>
+    <button class="btn" id="camRetry">Retry start</button><button class="btn" id="camMir">Mirror</button><button class="btn" id="camFlip">Flip</button></div></div>
+  <div class="card"><h3>Camera status</h3><dl class="kv" id="camKv"></dl>
+   <p class="note">Adafruit OV5640 on the DVP pins (XCLK 18, PCLK 21, VSYNC 17, HREF 16, D2-D9 = 44, 45, 42, 43, 40, 41, 38, 39), camera I2C on mux channel 2 (address 3C), power-down on the MCP23017 (GPB0). Frames are 320 x 240. The live view here is a series of JPEG snapshots, a few per second.
+   The camera only switches on when you press Start here or open Tools &rarr; Camera on the node's screen, and its I2C channel is only opened while it is being set up. The same picture is on the screen under Tools &rarr; Camera. Mirror / Flip are for finding the right orientation and reset at restart.</p></div>
+ </div>
+</section>
+
+<section id="guide">
+ <div class="guide">
+  <div class="toc">
+   <a href="#g-start">Quick start</a><a href="#g-screen">Using the screen</a><a href="#g-pages">Screen pages</a><a href="#g-beeps">Beep codes</a>
+   <a href="#g-warn">Warnings</a><a href="#g-maint">Preventive maintenance</a><a href="#g-email">E-mail alerts</a><a href="#g-net">Network tests</a>
+   <a href="#g-cal">Calibration</a><a href="#g-trouble">Troubleshooting</a><a href="#g-fw">Firmware updates</a><a href="#g-api">Hub &amp; API</a>
+  </div>
+  <div class="doc card">
+<h3 id="g-start">Quick start</h3>
+<ol>
+<li><b>Power:</b> feed 3.3 V and 5 V to their rails. The 5 V rail runs the buzzer and the MQ-2 smoke sensor heater, so the smoke sensor and buzzer stay silent without it. Use supplies of at least 1 A each with short cables.</li>
+<li><b>First boot:</b> the knight splash shows, a startup tune plays (short-short-long). If the touch screen has never been calibrated, it asks you to press two gold crosses.</li>
+<li><b>Wi-Fi:</b> on the screen go to <i>Wi-Fi &rarr; Change</i>, or use the <i>Network</i> tab on this site. The node only sees 2.4 GHz networks.</li>
+<li><b>This website:</b> open <code>http://<span class="ipx">node-ip</span>/</code> from any phone or computer on the same network (the address is on the screen's Wi-Fi page). <b>On campus or guest Wi-Fi</b> devices are blocked from seeing each other - instead join the node's own Wi-Fi <code>SENTRY-<span class="nodex">closet1</span></code> (password <code>sentry1234</code>) and open <code>http://192.168.4.1</code>. If your phone says "no internet", choose to stay connected.</li>
+<li><b>E-mail alerts:</b> set them up on the <i>Email alerts</i> tab so problems reach you when you are away.</li>
+<li><b>Calibrate:</b> put a trusted thermometer next to the node for 15 minutes and enter its reading under <i>Settings &rarr; Sensor calibration</i>.</li>
+</ol>
+<h3 id="g-screen">Using the screen</h3>
+<ul>
+<li><b>Change page:</b> a short flick left or right (about 1 cm) - no need to drag across the whole screen. A gold line wipes to the next page.</li>
+<li><b>Jump:</b> tap a card on Home to open that sensor. Tap the alert bar on Home or the <b>&#9888; number</b> in the top bar to open Warnings.</li>
+<li><b>Top bar:</b> Wi-Fi icon (green good, amber weak, red down), LAN, hub arrow, bell (tap to mute / unmute), clock.</li>
+<li><b>Pop-ups:</b> a new issue shows a pop-up with the time and value. Tap it for details.</li>
+</ul>
+<h3 id="g-pages">Screen pages</h3>
+<table><tbody>
+<tr><td><b>Home</b></td><td>Clock, weather, alert bar and six cards (temperature, humidity, air, smoke, pressure, network).</td></tr>
+<tr><td><b>Warnings</b></td><td>Active issues, history with times, and the maintenance advisor.</td></tr>
+<tr><td><b>Temperature / Humidity / Pressure / Air / Smoke</b></td><td>Gauge, 10-minute chart, min / avg / max, trend and status.</td></tr>
+<tr><td><b>Ethernet / Switch</b></td><td>Wired link details and the switch port it is plugged into (when the W5500 is fitted).</td></tr>
+<tr><td><b>Wi-Fi</b></td><td>Signal, channel, security, IP, gateway, DNS, access point, uptime, drops. <i>Change</i> joins another network.</td></tr>
+<tr><td><b>Hub</b></td><td>Raspberry Pi MQTT connection: find it automatically or type its address.</td></tr>
+<tr><td><b>Email alerts</b></td><td>Status, setup wizard, test e-mail, on/off, level, resolved e-mails.</td></tr>
+<tr><td><b>Tools</b></td><td>Wi-Fi scan, DHCP, DNS, Ping, Internet, I2C scan, Calibrate, Touch test, Screen test.</td></tr>
+<tr><td><b>Settings</b></td><td>Buzzer, brightness, units, smoke sensitivity, fan, sleep, colors, flip, touch calibration, test buzzer, Wi-Fi, restart.</td></tr>
+<tr><td><b>Face unlock</b></td><td>Tools &rarr; Face ID: up to three admins (Admin 1, 2 and 3). Pick one with the top button, press Enrol (5 still photos) and choose that admin's own PIN - no two admins can share a PIN, and the same face cannot be enrolled twice. From then on the screen locks at power-up and opens for any admin's face or PIN. Only faceprints (numbers) are stored, never photos. This web page is not locked.</td></tr>
+<tr><td><b>Calibration</b></td><td>Swipe right from Settings: temperature, humidity, pressure and IAQ offsets, calibrate against a meter, relearn the air baseline.</td></tr>
+<tr><td><b>System</b></td><td>Hardware status, firmware, uptime, memory.</td></tr>
+</tbody></table>
+<h3 id="g-beeps">Beep codes</h3>
+<table><thead><tr><th>Sound</th><th>Meaning</th><th>Repeats</th></tr></thead><tbody>
+<tr><td>3 long</td><td><b style="color:var(--bad)">Smoke</b></td><td>every 5 s</td></tr>
+<tr><td>5 rapid</td><td>Two or more alarms at once</td><td>every minute</td></tr>
+<tr><td>2 long</td><td>Temperature out of range</td><td>every minute</td></tr>
+<tr><td>long + short</td><td>Humidity out of range</td><td>every minute</td></tr>
+<tr><td>3 short</td><td>Poor air quality</td><td>every minute</td></tr>
+<tr><td>1 chirp</td><td>Early warning or a new issue (sensor offline, Wi-Fi, hub, spike...)</td><td>once / every 10 min</td></tr>
+<tr><td>short-short-long</td><td>Powered up</td><td>once</td></tr>
+</tbody></table>
+<p>Mute with the bell in the top bar, on the Settings page, or here under Overview. Muting stops sounds only - warnings, pop-ups and e-mails still happen.</p>
+<h3 id="g-warn">Warnings</h3>
+<p>The node checks every half second. A problem has to last a moment before it counts (so one noisy reading does not alarm), and has to be clearly over before it clears. Every issue is logged with the time it started, its worst value and when it cleared. The log survives restarts.</p>
+<p><span class="sev s2">CRITICAL</span> go now &nbsp; <span class="sev s1">WARNING</span> check soon &nbsp; <span class="sev s0">INFO</span> for your records (never e-mailed)</p>
+<div id="gWarnTable"></div>
+<h3 id="g-maint">Preventive maintenance</h3>
+<p>The <i>Maintenance</i> view (on the screen and under Warnings here) watches for patterns. A problem that repeats <b>3+ times in a week</b> or <b>2+ times in a day</b> becomes <b>Check this week</b>. <b>3+ in a day</b>, any critical issue still active, or any smoke alarm becomes <b>Step in now</b>. If it keeps happening at the same time of day, it tells you the hour - that usually means something on a schedule (HVAC setback, sun through a window, a backup job heating a server).</p>
+<table><thead><tr><th>How often</th><th>Do this</th></tr></thead><tbody>
+<tr><td>Weekly</td><td>Glance at Warnings &rarr; Maintenance. Anything listed has a "check" and "fix" for you.</td></tr>
+<tr><td>Monthly</td><td>Compare temperature and humidity with a reference meter. Check Wi-Fi drops and restarts on the Maintenance view.</td></tr>
+<tr><td>Every 3 months</td><td>Recalibrate (Settings &rarr; Sensor calibration, or Tools &rarr; Calibrate on the screen). Dust the case vents and the fan.</td></tr>
+<tr><td>Every 6 months</td><td>Clean the MQ-2 mesh with dry air and test it with canned smoke tester spray - the screen should show a rise and the alarm should sound.</td></tr>
+<tr><td>Yearly</td><td>Check cables, connectors and the power supply; reseat the sensor boards; update the firmware.</td></tr>
+</tbody></table>
+<h3 id="g-email">E-mail alerts</h3>
+<ol>
+<li>Use a Gmail account to send (a spare one is fine). Turn on 2-Step Verification and create an <b>App Password</b> called SENTRY at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>.</li>
+<li>Enter it on the <i>Email alerts</i> tab here (or the setup wizard on the screen), and choose who receives the alerts.</li>
+<li>A test e-mail is sent right away. If it does not arrive, check spam, then the error on the Email page:
+<ul><li><b>login refused</b> - that is your normal password, not an App Password.</li>
+<li><b>cannot reach smtp.gmail.com:465</b> - the network blocks outgoing mail (common on guest Wi-Fi). Use another network.</li></ul></li>
+</ol>
+<h3 id="g-net">Network tests</h3>
+<table><thead><tr><th>Test</th><th>What it shows</th><th>Good result</th></tr></thead><tbody>
+<tr><td>DHCP</td><td>Your lease (address, gateway, server, lease time) then renews it and times the server.</td><td>Renew under 1 s. Over 3 s or FAIL: the router's DHCP server is slow or the pool is full.</td></tr>
+<tr><td>DNS</td><td>Looks up 5 names through your DNS server.</td><td>5/5 resolved, average under 100 ms.</td></tr>
+<tr><td>Ping</td><td>5 pings to the gateway, 1.1.1.1, 8.8.8.8 and the hub.</td><td>Gateway under 10 ms, internet under 60 ms, 5/5 replies. Losses to the gateway = weak Wi-Fi.</td></tr>
+<tr><td>Internet</td><td>Checks the node is really online and the clock is synced.</td><td>PASS. WARN means a sign-in page (captive portal, like campus guest Wi-Fi) is blocking it.</td></tr>
+<tr><td>Wi-Fi scan</td><td>Nearby 2.4 GHz networks with signal and channel.</td><td>Your network above -67 dBm. Many networks on the same channel = interference.</td></tr>
+</tbody></table>
+<h3 id="g-cal">Calibration</h3>
+<ul>
+<li><b>Temperature &amp; humidity:</b> the BME688 reads warm because of its own heater and the electronics around it. Place a trusted meter next to the node for 15 minutes, then enter its reading in Settings here, or use Tools &rarr; Calibrate on the screen. Humidity is corrected for the temperature change automatically.</li>
+<li><b>Air quality (IAQ):</b> uses Bosch BSEC, which turns the BME688's gas resistance, temperature and humidity into an Indoor Air Quality index from 0 to 500 (lower is cleaner). It learns the room's baseline by itself: <i>Stabilising</i> for the first ~5 minutes, then <i>Learning</i> and <i>Calibrating</i> over the next hours, and <i>Calibrated</i> (3/3) usually within 1-2 days. Let it see some fresh air and some normal activity in that time. What it learns is saved and kept through restarts and app-only updates. After moving the node to another room, press <i>Relearn air quality baseline</i> under Settings.
+ <br>Scale: 0-50 excellent · 51-100 good · 101-150 light pollution · 151-200 moderate · 201-250 heavy · 251-350 severe · over 350 extreme. The node warns above 200 for a minute (critical above 300).
+ <br>What it is not: the BME688 does not measure smoke particles, PM2.5 or real CO₂. The eCO₂ and breath-VOC numbers are estimates worked out from the gas reading. Smoke detection comes from the MQ-2.</li>
+<li><b>Smoke:</b> learns a clean-air baseline during the 3-minute warm-up, so power it up in clean air. Smoke is shown as <i>Clear</i> or <i>SMOKE DETECTED</i>, not a number: any rise above the sensitivity for about 4 seconds sounds the alarm (High = the faintest smoke, Low = fewer false alarms). It clears about 10 seconds after the air is clean again. While smoke is detected, air quality shows <i>POOR</i> with no IAQ value.</li>
+<li><b>Touch:</b> Settings &rarr; Calibrate touch on the screen, hold the BOOT button 3 s, or the button under Settings here. Tools &rarr; Touch test shows where taps land.</li>
+</ul>
+<h3 id="g-trouble">Troubleshooting</h3>
+<table><thead><tr><th>Problem</th><th>Check / fix</th></tr></thead><tbody>
+<tr><td>This website will not load</td><td>Phone and node must be on the same network, and campus / guest Wi-Fi blocks device-to-device traffic. Join the node's hotspot <code>SENTRY-<span class="nodex">closet1</span></code> (password <code>sentry1234</code>) and open <code>http://192.168.4.1</code>. Type <code>http://</code> - not https.</td></tr>
+<tr><td>Screen flashes or keeps restarting</td><td>Brownout - the supply is too weak. Separate 3.3 V and 5 V supplies, short thick wires.</td></tr>
+<tr><td>Touches land in the wrong place</td><td>Recalibrate touch (hold BOOT 3 s if you cannot reach Settings).</td></tr>
+<tr><td>No Wi-Fi networks listed</td><td>Only 2.4 GHz is supported. Move closer to the access point.</td></tr>
+<tr><td>Climate sensor offline</td><td>Run I2C scan (Network tab). BME688 should answer at 76 or 77 on channel 1. Reseat it or reflow the solder joint.</td></tr>
+<tr><td>Smoke "not connected", buzzer silent</td><td>The 5 V rail is not powered. Measure 5 V at the MQ-2.</td></tr>
+<tr><td>Hub offline</td><td>Pi powered? <code>sudo systemctl restart mosquitto</code>. Give the Pi a DHCP reservation. Ping test checks the path.</td></tr>
+<tr><td>Readings look wrong</td><td>Recalibrate. Keep the node away from vents, sun, and hot equipment exhaust.</td></tr>
+</tbody></table>
+<h3 id="g-fw">Firmware updates</h3>
+<p>Flash only the app so settings, Wi-Fi, calibration and the warning log are kept:</p>
+<pre>esptool --chip esp32s3 -p /dev/ttyACM0 -b 460800 write-flash 0x10000 sentry-app.bin</pre>
+<p>Flashing the full <code>merged.bin</code> at <code>0x0</code> erases all saved settings - use it only on a blank board.</p>
+<h3 id="g-api">Hub &amp; API</h3>
+<table><thead><tr><th>Endpoint</th><th>Returns</th></tr></thead><tbody>
+<tr><td><code>/api/status</code></td><td>Live readings and hardware state (also pushed every 0.5 s on <code>/ws</code>).</td></tr>
+<tr><td><code>/api/info</code></td><td>Wi-Fi details, system, e-mail and hub status, latency statistics (<code>lat</code>).</td></tr>
+<tr><td><code>/api/events</code></td><td>Warning log, maintenance analysis, totals.</td></tr>
+<tr><td><code>/history</code></td><td>The last 2880 samples (one every few minutes; <code>interval</code> gives the minutes).</td></tr>
+<tr><td><code>/api/net?run=dhcp|dns|ping|net</code></td><td>Starts a network test; poll <code>/api/net</code> for the report.</td></tr>
+<tr><td><code>/api/settings</code>, <code>/api/set?...</code>, <code>/api/email?...</code></td><td>Read / change settings.</td></tr>
+</tbody></table>
+<p><b>Latency:</b> every reading is published with QoS 1, so the Pi's broker acknowledges it. The time from sending to that acknowledgement is the <i>hub latency</i> (shown on the screen's Hub page and on Overview here; under 100 ms is good on a local network, over 500 ms means Wi-Fi trouble or a busy Pi). Readings with no acknowledgement within 10 s count as <i>lost</i>. The page also pings the node every 2 s to show the <i>dashboard round trip</i>. Each MQTT reading includes <code>hub_lat_ms</code> and <code>age_ms</code> so the hub can log them too.</p>
+<p>MQTT topics: <code>sentry/<span class="nodex">closet1</span>/data</code> (readings every 3 s), <code>.../status</code> (online / offline), <code>.../event</code> (each warning as it starts and clears).</p>
+  </div>
+ </div>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.json());
+let S={},I=null,E=null,EI=[],H=null,SMK=1,hRange=24,wTab='a',open=new Set();
+const SEV=['INFO','WARNING','CRITICAL'],SC=['var(--info)','var(--warn)','var(--bad)'];
+const WR={0:'none',2:'Kicked by AP',3:'Kicked by AP',4:'Idle timeout',8:'Left network',15:'Handshake failed',200:'Signal lost',201:'Network not found',202:'Wrong password',203:'Assoc. failed',204:'Handshake failed'};
+const RR={4:'crash (panic)',5:'watchdog (froze)',6:'watchdog (froze)',7:'watchdog (froze)',9:'brownout (power dipped)'};
+const TRIG={temp_high:['Above 86°F for 1 min · critical above 95°F',1],temp_low:['Below 41°F for 1 min · critical below 35°F',1],temp_spike:['Changes 3°F or more within 5 min',1],
+warm_long:['Above 82°F for 3 hours',1],hum_high:['Above 70% for 1 min · critical above 80%',1],hum_low:['Below 20% for 1 min',1],hum_spike:['Changes 10% RH or more within 5 min',1],
+air_poor:['IAQ above 200 for 1 min · critical above 300',1],smoke:['Any smoke detected for ~4 s (sensitivity in Settings)',2],
+bme_lost:['BME688 not answering for 30 s',1],mq2_lost:['MQ-2 disconnected for 30 s',1],wifi_down:['No Wi-Fi for 1 min',1],hub_down:['Hub set but not connected for 2 min',1],
+pressure_drop:['Pressure falls 0.06 inHg in 3 hours',0],reboot:['Restart from brownout, crash or watchdog',1],low_memory:['Free RAM below 20 KB for 30 s',1]};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uc=()=>I&&I.sys.units_c;
+const tF=f=>f==null?'--':(uc()?((f-32)*5/9).toFixed(1)+'°C':f.toFixed(1)+'°F');
+function ago(s){s=Math.max(0,Math.round(s));if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h '+String(Math.floor(s/60)%60).padStart(2,'0')+'m';return Math.floor(s/86400)+'d '+Math.floor(s/3600)%24+'h'}
+function ftime(t,sync){if(!t)return'before restart';if(!sync)return Math.round(t/60)+'m after boot';const d=new Date(t*1000),n=new Date();
+ const hm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toDateString()==n.toDateString()?hm:d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+hm}
+function fval(e,v){const c=uc();switch(e.key){case'temp_high':case'temp_low':case'warm_long':return tF(v);
+ case'temp_spike':return(v>0?'+':'')+(c?(v*5/9).toFixed(1)+'°C':v.toFixed(1)+'°F')+' in 5 min';case'hum_high':case'hum_low':return v.toFixed(0)+'% RH';
+ case'hum_spike':return(v>0?'+':'')+v.toFixed(0)+'% RH in 5 min';case'air_poor':return'IAQ '+v.toFixed(0);case'smoke':case'smoke_rising':return'smoke detected';
+ case'wifi_down':return WR[v]||('code '+v);case'pressure_drop':return'-'+v.toFixed(2)+' inHg in 3 h';case'reboot':return RR[v]||'unknown';case'low_memory':return v.toFixed(0)+' KB free';default:return''}}
+const title=e=>(EI[e.ty]||{}).title||e.key;
+
+// ---------- tabs ----------
+function tab(t){$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$$('main>section').forEach(s=>s.classList.toggle('on',s.id==t));
+ history.replaceState(null,'','#'+t);if(t=='warnings')loadEvents();if(t=='overview')requestAnimationFrame(charts);if(t=='network'||t=='email'||t=='settings')loadInfo().then(fillForms);if(t=='camera')camStatus();else camStop();window.scrollTo(0,0)}
+$$('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+// ---------- live status ----------
+// live link: readings pushed every 0.5 s; every 2 s we ping and time the answer
+let WS=null,pid=0,pend={},rtt=0,rttHist=[],lastMsg=0,gap=0;
+function connectWS(){try{WS=new WebSocket('ws://'+location.host+'/ws');
+ WS.onmessage=m=>{try{const j=JSON.parse(m.data);const n=performance.now();
+  if(j.pong!=null){if(pend[j.pong]){rtt=Math.round(n-pend[j.pong]);delete pend[j.pong];rttHist.push(rtt);if(rttHist.length>60)rttHist.shift();renderLat()}return}
+  if(lastMsg){const g=n-lastMsg;gap=gap?gap*.8+g*.2:g}lastMsg=n;S=j;renderLive()}catch(e){}};
+ WS.onclose=()=>{WS=null;setTimeout(connectWS,3000)}}catch(e){}}
+setInterval(()=>{if(WS&&WS.readyState==1){pid++;pend[pid]=performance.now();WS.send('p '+pid+' '+rtt);
+ for(const k in pend)if(performance.now()-pend[k]>10000)delete pend[k]}},2000);
+function grade(ms){return ms==null?'':ms<100?'var(--ok)':ms<500?'var(--warn)':'var(--bad)'}
+function msv(ms){return ms==null?'--':'<span style="color:'+grade(ms)+'">'+ms+' ms</span>'}
+function renderLat(){
+ const L=I&&I.lat,h=L&&L.hub,hub=I&&I.hub;
+ const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+ const hubTxt=!hub||!hub.uri?'hub not set up':!hub.conn?'hub not connected':!h.n?'measuring...':msv(h.last)+' · avg '+h.avg+' · min '+h.min+' · max '+h.max;
+ const age=L&&L.age_ms>=0?L.age_ms+(rtt?Math.round(rtt/2):0):null;
+ $('#latKv').innerHTML=kv([['Node &rarr; hub (Pi ack)',hubTxt],
+  ['Readings delivered / lost',h?(h.n+' / '+(h.lost?'<span style="color:var(--warn)">'+h.lost+'</span>':'0')):'--'],
+  ['Dashboard round trip',rtt?msv(rtt)+' · avg '+avg(rttHist):'measuring...'],
+  ['Reading age on arrival',age==null?'--':age<4000?age+' ms':'<span style="color:var(--warn)">'+(age/1000).toFixed(1)+' s</span>'],
+  ['Live update interval',gap?Math.round(gap)+' ms (target 500)':'--']]);
+ $('#latNote').textContent=h&&h.n?'last 60 hub samples · every 3 s':'';
+ const cs=getComputedStyle(document.documentElement);
+ draw($('#ch3'),[{d:h&&h.ring?h.ring:[],empty:'Waiting for latency samples',c:cs.getPropertyValue('--hub').trim(),min:20,f:v=>Math.round(v)+' ms'},{d:rttHist,c:cs.getPropertyValue('--gold-hi').trim(),min:20,f:v=>Math.round(v)+' ms'}]);
+ if(hub)$('#nHubLat').innerHTML=kv([['Hub latency',hubTxt],['Delivered / lost',h?h.n+' / '+h.lost:'--'],['Dashboard round trip',rtt?rtt+' ms':'--']]);
+}
+setInterval(()=>get('/api/status').then(j=>{S=j;renderLive()}).catch(()=>{}),5000);
+function iaqTxt(v){return v<=50?'Excellent':v<=100?'Good':v<=150?'Light pollution':v<=200?'Moderate pollution':v<=250?'Heavy pollution':v<=350?'Severe pollution':'Extreme pollution'}
+const ACC=['Stabilising','Learning','Calibrating','Calibrated'];
+function tile(k,acc,v,s,cls,go){return`<div class="card tile" style="--acc:${acc}" onclick="${go||''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s ${cls||''}">${s}</div></div>`}
+function renderLive(){
+ const t=S.temp,h=S.hum,p=S.pres,a=S.iaq,sm=S.smoke,ac=S.iaq_acc;
+ const th=t!=null&&(t>86||t<41),hh=h!=null&&(h>70||h<20);
+ let x='';
+ x+=tile('TEMPERATURE','var(--temp)',tF(t),t==null?'sensor '+(S.bme||'offline'):(th?(t>86?'Too hot':'Too cold'):'Normal range 41-86°F'),t==null||th?'bad':'ok');
+ x+=tile('HUMIDITY','var(--hum)',h==null?'--':h.toFixed(0)+'%',h==null?'sensor offline':(hh?(h>70?'Too humid':'Too dry'):'Normal range 20-70%'),h==null||hh?'bad':'ok');
+ if(S.smoke_alarm)x+=tile('AIR QUALITY','var(--air)','POOR','Smoke detected - no IAQ value while smoke is present','bad');
+ else x+=tile('AIR QUALITY · IAQ','var(--air)',a==null?'--':a,a==null?'heater warming':(ac<1?'Stabilising - first few minutes':iaqTxt(a)+(S.bsec&&ac<3?' · '+ACC[ac].toLowerCase()+' '+ac+'/3':'')+(S.bsec&&S.eco2>=0?' · eCO₂ ~'+S.eco2+' ppm':'')),
+  a==null||ac<1?'warn':a>200?'bad':a>150||(S.bsec&&ac<2)?'warn':'ok');
+ const sOk=S.smoke_state&&S.smoke_state!='Not connected'&&S.smoke_state!='Warming up',seen=S.smoke_seen_s;
+ x+=tile('SMOKE','var(--smk)',S.smoke_alarm?'DETECTED':sOk?'Clear':'--',S.smoke_alarm?'Check the area now':sOk?(seen>=0&&seen<600?'Smoke seen in the last 10 min':'No smoke detected'):(S.smoke_state||'--'),
+  S.smoke_alarm||S.smoke_state=='Not connected'?'bad':!sOk?'warn':seen>=0&&seen<600?'warn':'ok');
+ x+=tile('PRESSURE','var(--pres)',p==null?'--':p.toFixed(2),'inHg'+(I&&I.sys&&I.sys.poffs?' · calibrated '+(I.sys.poffs>0?'+':'')+I.sys.poffs.toFixed(2):''),'');
+ x+=tile('WI-FI','var(--net)',S.wifi?S.wrssi+' dBm':'--',S.wifi?esc(S.wssid):'connecting','',"tab('network')");
+ $('#tiles').innerHTML=x;
+ $('#ovPredict').textContent=S.predict?'Early warning: '+S.predict:'';
+ $('#muteBtn').textContent=S.muted?'Unmute buzzer':'Mute buzzer';
+ const cw=$('#cWifi');cw.className='chip '+(S.wifi?(S.wrssi>=-67?'ok':'warn'):'bad');cw.lastChild.textContent=S.wifi?' '+S.wssid:' Wi-Fi down';
+ const ch=$('#cHub');ch.className='chip '+(S.hub=='OK'?'ok':S.hub=='off'?'':'warn');ch.lastChild.textContent=S.hub=='off'?' No hub':' Hub';
+}
+$('#muteBtn').onclick=()=>get('/api/set?buzzer='+(S.muted?1:0)).then(()=>{S.muted=!S.muted;renderLive()});
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
+
+// ---------- info (wifi, system, email, hub) ----------
+function kv(rows){return rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+function sig(r){const q=r<=-95?0:r>=-45?100:(r+95)*2,c=r>=-60?'var(--ok)':r>=-75?'var(--warn)':'var(--bad)';return`<span class="sig"><i style="width:${q}%;background:${c}"></i></span>${r} dBm`}
+function loadInfo(){return get('/api/info').then(j=>{I=j;renderInfo();renderLat();return j}).catch(()=>{})}
+function renderInfo(){
+ if(!I)return;const w=I.wifi,y=I.sys,m=I.email,hb=I.hub;
+ $('#node').textContent='node '+y.node+' · fw '+y.fw;$$('.ipx').forEach(e=>e.textContent=w.ip||'node-ip');$$('.nodex').forEach(e=>e.textContent=y.node);
+ const ca=$('#cAlert'),na=$('#nWarn');ca.hidden=!I.active;na.hidden=!I.active;na.textContent=I.active;ca.textContent='⚠ '+I.active+' active';ca.className='chip alert'+(I.worst>=2?' crit':'');
+ ca.onclick=()=>tab('warnings');
+ const q=w.rssi>=-60?'Excellent':w.rssi>=-67?'Good':w.rssi>=-75?'Fair':'Weak';
+ $('#nWifi').innerHTML=w.conn?kv([['Network',esc(w.ssid)],['Signal',sig(w.rssi)+' · '+q],['Channel',w.chan+' (2.4 GHz)'],['Security',w.auth],['Standard',w.phy],['IP address',w.ip],['Subnet',w.mask],['Gateway',w.gw],
+  ['DNS',w.dns1+(w.dns2&&w.dns2!='0.0.0.0'?' / '+w.dns2:'')],['Access point',w.bssid],['Node MAC',w.mac],['Connected for',ago(w.since)],['Drops',w.drops+(w.drops?' · last: '+w.last_drop:'')],['Node hotspot',I.ap.on?esc(I.ap.ssid)+' · '+I.ap.ip+' · '+I.ap.clients+' connected':'off']])
+  :kv([['Status','<span style="color:var(--bad)">Not connected</span>'],['Trying',esc(w.saved)],['Reason',w.reason||'searching'],['Node MAC',w.mac],['Node hotspot',I.ap.on?esc(I.ap.ssid)+' · '+I.ap.ip:'off']]);
+ $('#nHub').innerHTML=kv([['Address',hb.uri?esc(hb.uri):'not set (Settings)'],['Status',!hb.uri?'off':hb.conn?'<span style="color:var(--ok)">connected</span>':'<span style="color:var(--warn)">not connected</span>'],
+  ['Messages sent',hb.pubs],['Last message',hb.last?ftime(hb.last,1):'never']]);
+ $('#nLan').innerHTML=kv([['Ethernet',S.eth||'--'],['IP',S.link?S.ip:'--'],['Switch',S.sw_found?esc(S.sw_name)+' port '+esc(S.sw_port):'not detected'],['VLAN',S.sw_found?esc(S.sw_vlan):'--']]);
+ $('#ovNode').innerHTML=kv([['Node',y.node+' · firmware '+y.fw],['Uptime',ago(y.uptime)],['Last restart',y.reset],['Climate sensor',y.bme=='ok'?'<span style="color:var(--ok)">ok</span> · '+esc(y.bme_diag):'<span style="color:var(--bad)">'+y.bme+'</span>'],
+  ['Air quality engine',y.bsec?'Bosch BSEC '+esc(y.bsec)+' · '+ACC[y.iaq_acc]+' ('+y.iaq_acc+'/3)':'basic score (BSEC not running)'],
+  ...(y.bsec&&S.iaq!=null?[['IAQ / static IAQ',S.iaq+' / '+S.siaq+(y.iaqoffs?' (raw '+S.iaq_raw+', offset '+(y.iaqoffs>0?'+':'')+y.iaqoffs+')':'')],['eCO₂ (estimate)','~'+S.eco2+' ppm'],['Breath VOC (estimate)','~'+(+S.bvoc).toFixed(2)+' ppm'],['Gas resistance',S.gas_kohm+' kΩ']]:[]),
+  ['Face unlock',y.face?(y.locked?'<span style="color:var(--warn)">screen locked</span>':'on')+' · '+esc(y.admins||'')+(y.unlock_by?' · last unlock: '+esc(y.unlock_by)+(y.unlock_ago>=0?' '+ago(y.unlock_ago)+' ago':''):''):'off (Tools &rarr; Face ID on the screen)'],
+  ['Smoke sensor',esc(S.smoke_state||'--')],['Fan',y.fan?'running':'off'],['Calibration',(y.toffs>=0?'+':'')+y.toffs.toFixed(1)+'°F · '+(y.hoffs>=0?'+':'')+y.hoffs+'% RH · '+(y.poffs>=0?'+':'')+(+y.poffs||0).toFixed(2)+' inHg · IAQ '+(y.iaqoffs>=0?'+':'')+(y.iaqoffs||0)],
+  ['Memory',Math.round(y.heap/1024)+' KB free (min '+Math.round(y.heap_min/1024)+')'],['E-mail alerts',m.ready?(m.on?'on → '+esc(m.to):'off'):'not set up']]);
+ // email status
+ const b=$('#emBanner');let cls='ok',txt='✓ Ready - alerts are live';
+ if(!m.ready){cls='bad';txt='Not set up yet'}else if(!m.on){cls='warn';txt='Set up, but alerts are OFF'}else if(m.state==1){cls='warn';txt='Sending...'}else if(m.state==3){cls='bad';txt='Last e-mail failed: '+m.error}else if(!w.conn){cls='warn';txt='Waiting for Wi-Fi'}
+ b.className='banner '+cls;b.textContent=txt;
+ $('#emKv').innerHTML=kv([['Send to',esc(m.to)||'--'],['From',esc(m.user)||'--'],['Server',m.host+':'+m.port],['Sent',m.sent+' ok · '+m.failed+' failed'],['Last e-mail',m.last_t?ftime(m.last_t,1)+' · '+esc(m.last):'never'],['Which issues',m.level==2?'Critical only':'Warnings + critical'],['Resolved e-mails',m.resolved?'on':'off']]);
+}
+let formsFilled=false;
+function fillForms(){
+ if(!I||formsFilled)return;formsFilled=true;const m=I.email;
+ $('#emUser').value=m.user;$('#emTo').value=m.to;$('#emHost').value=m.host;$('#emPort').value=m.port;$('#emOn').value=m.on;$('#emLevel').value=m.level;$('#emRes').value=m.resolved;
+ get('/api/settings').then(s=>{$('#sBuzzer').value=s.buzzer;$('#sBright').value=s.bright;$('#sUnits').value=s.units;$('#sSmoke').value=s.smoke;$('#sFan').value=s.fan;$('#sSleep').value=s.sleep;
+  $('#sToffs').value=s.toffs;$('#sPoffs').value=s.poffs;$('#sIaqoffs').value=s.iaqoffs;$('#sAp').value=I.ap.on;$('#sHoffs').value=s.hoffs;$('#sMqtt').value=s.mqtt||'';$('#sMuser').value=s.muser||''});
+}
+setInterval(loadInfo,4000);
+
+// ---------- warnings ----------
+function loadEvents(){return get('/api/events').then(j=>{E=j;renderWarn();ovBan()}).catch(()=>{})}
+setInterval(loadEvents,5000);
+function ovBan(){const b=$('#ovBanner');if(!E)return;const a=E.events.filter(e=>e.active);
+ if(S.smoke_alarm){b.className='banner bad';b.textContent='⚠ SMOKE DETECTED - check the area now';b.onclick=()=>tab('warnings');return}
+ if(!a.length){b.className='banner ok';b.textContent='✓ All readings normal'+(S.predict?'  ·  early warning: '+S.predict:'');b.onclick=null;return}
+ const w=Math.max(...a.map(e=>e.sev));b.className='banner '+(w>=2?'bad':'warn');
+ b.innerHTML='<span>⚠ <b>'+a.length+' active issue'+(a.length>1?'s':'')+':</b> '+a.map(e=>esc(title(e))+' since '+ftime(e.t,e.sync)).join(' · ')+' &rarr;</span>';b.onclick=()=>tab('warnings')}
+function evRow(e,i){
+ const inf=EI[e.ty]||{},now=E.now,act=e.active;
+ const st=act?`<span class="sev s${e.sev}">${SEV[e.sev]}</span><br>${e.sync&&E.clock?ago(now-e.t):''}`:(e.tc?'cleared '+ftime(e.tc,e.csync):'closed (restart)');
+ const v=fval(e,act?e.val:e.peak),id='e'+i+'_'+e.t;
+ return`<div class="ev ${act?'':'cl'} ${open.has(id)?'open':''}" data-id="${id}"><div class="bar" style="background:${SC[e.sev]}"></div>
+ <div><div class="t">${esc(title(e))}</div><div class="m">${ftime(e.t,e.sync)}${v?' · '+v:''}${e.mailed?' · e-mailed':''}</div></div><div class="st">${st}</div>
+ <div class="more">${e.peak!=null&&v?'Started at <b style="display:inline;letter-spacing:0;font-size:14px;color:var(--text)">'+fval(e,e.val)+'</b>, worst <b style="display:inline;letter-spacing:0;font-size:14px;color:var(--text)">'+fval(e,e.peak)+'</b>. ':''}
+ Seen ${E.totals[e.ty]} time${E.totals[e.ty]==1?'':'s'} in total.
+ <b>WHAT TO CHECK</b>${esc(inf.check)}<b>HOW TO FIX</b>${esc(inf.fix)}<b>WHEN TO STEP IN</b>${esc(inf.when)}</div></div>`}
+function renderWarn(){
+ if(!E||!EI.length)return;const b=$('#wBody');let x='';
+ if(wTab=='a'){const a=E.events.filter(e=>e.active);x=a.map(evRow).join('');
+  if(!a.length){const l=E.events[0];x=`<div class="card empty"><div class="ic">✓</div><div class="big">No active issues</div>${l?'Last issue: '+esc(title(l))+' at '+ftime(l.t,l.sync)+'.':'Nothing logged yet.'} Temperature, humidity, air, smoke, sensors, Wi-Fi and the hub are watched every half second.</div>`}}
+ else if(wTab=='h'){x=E.events.length?E.events.map(evRow).join(''):'<div class="card empty"><div class="big">History is empty</div>Every issue is logged here with when it started and cleared.</div>'}
+ else if(wTab=='m'){
+  x=E.maint.map(m=>{const inf=EI[m.ty]||{},hr=m.hour>=0?`, usually around ${m.hour%12||12} ${m.hour<12?'AM':'PM'}`:'';
+   return`<div class="card mc ${m.urgency==2?'now':''}"><h4 style="color:${m.urgency==2?'var(--bad)':'var(--warn)'}">${m.urgency==2?'⚠ Step in now':'Check this week'}: ${esc(inf.title)}</h4>
+   <p><b>Seen:</b> ${m.n24} time${m.n24==1?'':'s'} in 24 h, ${m.n7} in 7 days${hr}</p><p><b>Check:</b> ${esc(inf.check)}</p><p><b>Fix:</b> ${esc(inf.fix)}</p><p><b>Step in:</b> ${esc(inf.when)}</p></div>`}).join('');
+  if(!E.maint.length)x+=`<div class="card mc okc"><h4 style="color:var(--ok)">✓ No recurring problems</h4><p>A problem that repeats 3+ times in a week (or 2+ in a day) shows up here with what to check and how to fix it.</p></div>`;
+  const cd=E.cal_ts&&E.clock?Math.floor((E.now-E.cal_ts)/86400):-1;
+  x+=`<div class="card mc okc" style="border-left-color:var(--gold)"><h4>Routine checks</h4>
+  <p><b>Calibration:</b> ${cd<0?'not done with the calibration tool - compare with a reference thermometer':'last done '+cd+' day'+(cd==1?'':'s')+' ago'+(cd>90?' - <span style="color:var(--warn)">due</span>':' - OK')}</p>
+  <p><b>Smoke sensor:</b> clean the MQ-2 mesh and test with canned smoke every 6 months.</p>
+  <p><b>Wi-Fi:</b> ${E.wifi7} drop${E.wifi7==1?'':'s'} this week${E.wifi7>=3?' - <span style="color:var(--warn)">check signal / access point</span>':''}.</p>
+  <p><b>Power:</b> ${E.reboot7} unexpected restart${E.reboot7==1?'':'s'} this week${E.reboot7>=2?' - <span style="color:var(--warn)">check the power supply</span>':''}.</p>
+  <p><b>E-mail alerts:</b> ${I&&I.email.ready?(I.email.on?'on':'set up but OFF'):'not set up - you only see issues on the screen'}.</p></div>`}
+ else x=warnTable();
+ b.innerHTML=x;
+ $$('#wBody .ev').forEach(r=>r.onclick=()=>{const id=r.dataset.id;open.has(id)?open.delete(id):open.add(id);r.classList.toggle('open')});
+}
+function warnTable(){return`<div class="card" style="overflow-x:auto"><table><thead><tr><th>Warning</th><th>Triggers when</th><th>Level</th><th>What to check</th><th>How to fix</th><th>Step in</th></tr></thead><tbody>${
+ EI.slice(1).map(i=>{const t=TRIG[i.key]||['',1];return`<tr><td><b>${esc(i.title)}</b></td><td>${t[0]}</td><td><span class="sev s${t[1]}">${SEV[t[1]]}</span></td><td>${esc(i.check)}</td><td>${esc(i.fix)}</td><td>${esc(i.when)}</td></tr>`}).join('')}</tbody></table></div>`}
+$$('#wSeg button').forEach(b=>b.onclick=()=>{wTab=b.dataset.w;$$('#wSeg button').forEach(x=>x.classList.toggle('on',x==b));renderWarn()});
+$('#clearLog').onclick=()=>{if(confirm('Clear the whole warning log and maintenance history?'))get('/api/cmd?do=clear_events').then(()=>setTimeout(loadEvents,800))};
+
+// ---------- network ----------
+let netPoll=null;
+$$('[data-run]').forEach(b=>b.onclick=()=>{$('#netOut').textContent='Running '+b.textContent+'...';$$('[data-run]').forEach(x=>x.disabled=true);
+ get('/api/net?run='+b.dataset.run).then(()=>{clearInterval(netPoll);let n=0;netPoll=setInterval(()=>get('/api/net').then(j=>{if(j.out)$('#netOut').textContent=j.out;
+  if((!j.busy&&++n>1)||n>60){clearInterval(netPoll);$$('[data-run]').forEach(x=>x.disabled=false)}}),700)})});
+$('#scanBtn').onclick=()=>{$('#scanNote').textContent='Scanning...';get('/api/scan?start=1').then(j0=>{let n=0;const g0=j0.gen;const t=setInterval(()=>get('/api/scan').then(j=>{
+ if((j.gen!=g0&&!j.busy)||++n>20){clearInterval(t);$('#scanNote').textContent=j.list.length+' networks (2.4 GHz only)';
+ $('#scanList').innerHTML=j.list.map(a=>`<tr style="cursor:pointer" data-s="${esc(a.ssid)}"><td>${esc(a.ssid)||'<i>hidden</i>'}</td><td>${sig(a.rssi)}</td><td>${a.ch}</td><td>${a.auth}</td></tr>`).join('');
+ $$('#scanList tr').forEach(r=>r.onclick=()=>{$('#jSsid').value=r.dataset.s;$('#jPass').focus()})}}),800)})};
+$('#joinBtn').onclick=()=>{const s=$('#jSsid').value.trim();if(!s)return;$('#joinMsg').className='msg';$('#joinMsg').textContent='Joining '+s+'... this page will lose the connection if the node moves to a different network.';
+ get('/api/cmd?do=join&ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent($('#jPass').value))};
+$('#i2cBtn').onclick=()=>{$('#i2cOut').textContent='Scanning the bus...';get('/api/i2c?start=1').then(()=>{let n=0;const t=setInterval(()=>get('/api/i2c').then(j=>{if((!j.busy&&++n>1)||n>15){clearInterval(t);$('#i2cOut').textContent=j.out||'No reply'}}),700)})};
+
+// ---------- email ----------
+function emQuery(extra){const p=new URLSearchParams({user:$('#emUser').value.trim(),to:$('#emTo').value.trim(),host:$('#emHost').value.trim(),port:$('#emPort').value,
+ on:$('#emOn').value,level:$('#emLevel').value,resolved:$('#emRes').value});if($('#emPass').value)p.set('pass',$('#emPass').value);if(extra)p.set('test','1');return p}
+$('#emSave').onclick=()=>{const m=$('#emMsg');if(!/@/.test($('#emUser').value)||!/@/.test($('#emTo').value)){m.className='msg bad';m.textContent='Enter both e-mail addresses.';return}
+ get('/api/email?'+emQuery(1)).then(()=>{m.className='msg ok';m.textContent='Saved. Test e-mail on its way - watch the status on the left.';$('#emPass').value='';setTimeout(loadInfo,1500)})};
+$('#emTest').onclick=()=>get('/api/email?test=1').then(()=>{$('#emTestMsg').className='msg ok';$('#emTestMsg').textContent='Sending... check your inbox (and spam) in a minute.';setTimeout(loadInfo,2000)});
+
+// ---------- settings ----------
+function okMsg(id,t){const m=$(id);m.className='msg ok';m.textContent=t;setTimeout(()=>m.textContent='',4000)}
+$('#sSave').onclick=()=>{SMK=+$('#sSmoke').value;return get('/api/set?'+new URLSearchParams({buzzer:$('#sBuzzer').value,bright:$('#sBright').value,units:$('#sUnits').value,smoke:$('#sSmoke').value,fan:$('#sFan').value,sleep:$('#sSleep').value,ap:$('#sAp').value}))
+ .then(()=>{okMsg('#sMsg','Saved - the screen updates right away.');loadInfo()})};
+$('#calcOffs').onclick=()=>{const rt=parseFloat($('#rT').value),rh=parseFloat($('#rH').value),rp=parseFloat($('#rP').value),ri=parseFloat($('#rIaq').value),m=$('#calMsg');
+ if(!I||(isNaN(rt)&&isNaN(rp)&&isNaN(ri))){m.className='msg bad';m.textContent='Enter at least one reference: temperature (and humidity), pressure or IAQ.';return}
+ if(!isNaN(rt)&&S.temp!=null){const raw=S.temp-I.sys.toffs,to=Math.round((rt-raw)*10)/10;$('#sToffs').value=to;
+  if(!isNaN(rh)&&S.hum!=null){const cur=S.hum-I.sys.hoffs,svp=c=>6.112*Math.exp(17.62*c/(243.12+c)),C=f=>(f-32)*5/9;
+   const rhT=cur*svp(C(S.temp))/svp(C(raw+to));$('#sHoffs').value=Math.round(rh-rhT)}}
+ if(!isNaN(rp)&&S.pres!=null){const rawp=S.pres-I.sys.poffs;$('#sPoffs').value=(Math.round((rp-rawp)*100)/100).toFixed(2)}
+ if(!isNaN(ri)&&S.iaq_raw!=null){$('#sIaqoffs').value=Math.round(ri-S.iaq_raw)}
+ m.className='msg ok';m.textContent='Offsets worked out - press Save offsets.'};
+$('#wxPres').onclick=()=>{const m=$('#calMsg');if(!I||!(I.sys.wx_pres>0)){m.className='msg bad';m.textContent='No weather report yet - check the weather API key and internet.';return}
+ $('#rP').value=I.sys.wx_pres.toFixed(2);m.className='msg ok';m.textContent='Weather report: '+I.sys.wx_pres.toFixed(2)+' inHg (sea level). Press Calculate offsets, then Save.'};
+$('#sCalSave').onclick=()=>get('/api/set?'+new URLSearchParams({toffs:$('#sToffs').value,hoffs:$('#sHoffs').value,poffs:$('#sPoffs').value||0,iaqoffs:$('#sIaqoffs').value||0})).then(()=>{okMsg('#calMsg','Saved - next reading uses the new offsets.');loadInfo()});
+$('#hSave').onclick=()=>{const p=new URLSearchParams({mqtt:$('#sMqtt').value.trim(),muser:$('#sMuser').value.trim()});if($('#sMpass').value)p.set('mpass',$('#sMpass').value);
+ get('/api/set?'+p).then(()=>{const k=$('#sOwm').value.trim();return k?get('/api/owm?key='+encodeURIComponent(k)):0}).then(()=>{okMsg('#hMsg','Saved.');$('#sMpass').value='';$('#sOwm').value=''})};
+$('#tcal').onclick=()=>get('/api/cmd?do=touchcal').then(()=>okMsg('#aMsg','Calibration crosses are on the screen now.'));
+$('#iaqReset').onclick=()=>{if(confirm('Forget what the air-quality sensor has learned and start over? Do this after moving the node to a different room. The node restarts, and IAQ needs a few hours to be reliable again.'))get('/api/cmd?do=iaq_reset').then(()=>okMsg('#aMsg','Restarting - air quality relearns from scratch.'))};
+$('#reboot').onclick=()=>{if(confirm('Restart the node?'))get('/api/cmd?do=restart').then(()=>okMsg('#aMsg','Restarting - this page reconnects in about 15 s.'))};
+
+// ---------- history charts ----------
+function draw(cv,series){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=w*r;cv.height=h*r;const c=cv.getContext('2d');c.scale(r,r);c.clearRect(0,0,w,h);
+ c.strokeStyle='#1E2026';c.lineWidth=1;for(let i=1;i<4;i++){const y=Math.round(h*i/4)+.5;c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+ series.forEach((s,k)=>{const d=s.d.filter(v=>v!=null&&!isNaN(v));if(d.length<2){if(k==0){c.fillStyle='#6C727D';c.font='13px sans-serif';c.fillText(s.empty||'Collecting data - one point every '+((H&&H.interval)||15)+' minutes',10,h/2)}return}
+  let lo=Math.min(...d),hi=Math.max(...d);if(s.floor!=null)lo=Math.min(lo,s.floor);if(hi-lo<s.min){const m=(hi+lo)/2;lo=m-s.min/2;hi=m+s.min/2;if(s.floor!=null&&lo<s.floor){hi+=s.floor-lo;lo=s.floor}}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+  c.strokeStyle=s.c;c.lineWidth=2;c.beginPath();let pen=false;s.d.forEach((v,i)=>{if(v==null||isNaN(v)){pen=false;return}const x=s.d.length>1?i/(s.d.length-1)*w:0,y=h-(v-lo)/(hi-lo)*h;pen?c.lineTo(x,y):c.moveTo(x,y);pen=true});c.stroke();
+  if(s.limit!=null&&s.limit>lo&&s.limit<hi){const y=Math.round(h-(s.limit-lo)/(hi-lo)*h)+.5;c.save();c.setLineDash([4,4]);c.strokeStyle='#FF4D4D88';c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();c.fillStyle='#FF4D4D';c.font='11px sans-serif';c.fillText('alarm '+s.f(s.limit),w-70,y-4);c.restore()}
+  c.fillStyle=s.c;c.font='12px sans-serif';c.fillText(s.f(hi-pad),k?w-60:4,12);c.fillText(s.f(lo+pad),k?w-60:4,h-4)})}
+function hstat(id,d,f){const v=d.filter(x=>x!=null&&!isNaN(x));$(id).textContent=v.length?'min '+f(Math.min(...v))+' · avg '+f(v.reduce((a,b)=>a+b,0)/v.length)+' · max '+f(Math.max(...v)):''}
+function charts(){if(!H)return;const n=Math.min(H.t.length,Math.round(hRange*60/(H.interval||15))),sl=a=>(a||[]).slice(-n),cs=getComputedStyle(document.documentElement),col=v=>cs.getPropertyValue(v).trim();
+ const sm=sl(H.s),pc=v=>v.toFixed(0)+'%';
+ const P=[['#chT','#hsT',sl(H.t),'--temp',4,v=>tF(v)],['#chH','#hsH',sl(H.h),'--hum',10,pc],['#chA','#hsA',sl(H.a),'--air',20,v=>v.toFixed(0)],
+  ['#chS','#hsS',sm,'--smk',20,pc],['#chP','#hsP',sl(H.p),'--pres',.1,v=>v.toFixed(2)]];
+ P.forEach(([cv,st,d,cl,mn,f])=>{const o={d,c:col(cl),min:mn,f};
+  if(cv=='#chA'&&H.aq=='iaq'){o.floor=0;o.limit=200;o.min=50}
+  if(cv=='#chS'){o.floor=0;o.min=100;o.f=v=>v>=50?'Detected':'Clear';o.empty=H.s?'Collecting data - one point every '+((H&&H.interval)||15)+' minutes':'Update the node firmware for smoke history'}
+  draw($(cv),[o]);
+  if(cv=='#chS'){const v=d.filter(x=>x!=null),k=v.filter(x=>x>=50).length;$(st).textContent=v.length?(k?'smoke in '+k+' of '+v.length+' samples':'no smoke in this period'):''}
+  else hstat(st,d,f)})}
+function loadHist(){get('/api/settings').then(j=>{if(j.smoke!=null)SMK=+j.smoke}).catch(()=>{}).then(()=>get('/history')).then(j=>{H=j;charts()}).catch(()=>{})}
+$$('#rng button').forEach(b=>b.onclick=()=>{hRange=+b.dataset.h;$$('#rng button').forEach(x=>x.classList.toggle('on',x==b));charts()});
+addEventListener('resize',charts);setInterval(loadHist,60000);
+
+
+// ---------- camera ----------
+let camOn=false,camT0=0,camN=0,camC=null;
+function camStatus(){return get('/api/cam').then(c=>{camC=c;const col=c.state=='ok'?'var(--ok)':c.state=='failed'?'var(--bad)':'var(--warn)';
+ $('#camKv').innerHTML=kv([['State','<span style="color:'+col+'">'+esc(c.state)+'</span>'],['Detail',esc(c.detail)],['Frames since boot',c.frames],['Size',c.w+' x '+c.h],['Mirror / flip',(c.mirror?'on':'off')+' / '+(c.flip?'on':'off')]]);
+ $('#camMir').textContent='Mirror: '+(c.mirror?'On':'Off');$('#camFlip').textContent='Flip: '+(c.flip?'On':'Off');
+ if(c.state!='ok'&&!camOn)$('#camMsg').textContent=c.state=='failed'?'Camera failed - see status':c.state=='off'?'Press Start to switch the camera on':'Camera starting...';return c}).catch(()=>{})}
+function camNext(){if(!camOn)return;const im=$('#camImg'),t=performance.now();const u='/cam.jpg?q=70&t='+Date.now();
+ const n=new Image();n.onload=()=>{im.src=u;im.style.display='block';$('#camMsg').style.display='none';camN++;
+  const dt=(performance.now()-camT0)/1000;if(dt>0)$('#camFps').textContent=(camN/dt).toFixed(1)+' fps · '+Math.round(performance.now()-t)+' ms per frame';setTimeout(camNext,50)};
+ n.onerror=()=>{$('#camMsg').style.display='block';$('#camMsg').textContent='No picture - '+(camC?camC.detail:'camera not ready');im.style.display='none';setTimeout(()=>{camStatus();camNext()},2000)};n.src=u}
+function camStop(){camOn=false;const g=$('#camGo');if(g)g.textContent='Start'}
+$('#camGo').onclick=()=>{if(camOn){camStop();return}camOn=true;camT0=performance.now();camN=0;$('#camGo').textContent='Stop';
+ $('#camMsg').style.display='block';$('#camMsg').textContent='Starting the camera...';get('/api/cam?start=1').then(c=>setTimeout(camNext,c&&c.state=='ok'?0:2500)).catch(()=>setTimeout(camNext,2500))};
+$('#camSnap').onclick=()=>{const a=document.createElement('a');a.href='/cam.jpg?q=90&t='+Date.now();a.download='sentry-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg';a.click()};
+$('#camRetry').onclick=()=>get('/api/cam?retry=1').then(()=>{$('#camMsg').style.display='block';$('#camMsg').textContent='Retrying...';setTimeout(camStatus,1500);setTimeout(camStatus,6000)});
+$('#camMir').onclick=()=>get('/api/cam?mirror='+(camC&&camC.mirror?0:1)).then(camStatus);
+$('#camFlip').onclick=()=>get('/api/cam?flip='+(camC&&camC.flip?0:1)).then(camStatus);
+setInterval(()=>{if(document.querySelector('#camera.on'))camStatus()},3000);
+// ---------- start ----------
+get('/api/evinfo').then(j=>{EI=j;$('#gWarnTable').innerHTML=warnTable();renderWarn()}).catch(()=>{});
+get('/api/status').then(j=>{S=j;renderLive()}).catch(()=>{});
+loadInfo().then(()=>{renderLive();loadEvents()});loadHist();connectWS();
+const h0=location.hash.slice(1);if(h0&&$('#'+h0)&&$('#'+h0).tagName=='SECTION')tab(h0);
+</script>
+</body>
+</html>

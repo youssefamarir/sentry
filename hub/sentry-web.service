@@ -1,0 +1,15 @@
+[Unit]
+Description=SENTRY Hub web dashboard
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=environmentalhub
+WorkingDirectory=/home/environmentalhub/sentry-hub
+ExecStart=/home/environmentalhub/sentry-hub/venv/bin/python /home/environmentalhub/sentry-hub/web_app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

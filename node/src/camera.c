@@ -1,12 +1,12 @@
-// SENTRY camera bring-up: Adafruit OV5640 breakout on the DVP pins of the ESP32-S3.
-//
-// Safety first (lesson from v8.1/8.2): the camera's SCCB (I2C) is on TCA9548A ch2. That channel is
-// opened ONLY while the camera is being configured and closed straight after, and opening it is
-// refused if the MCP23017 stops answering with it open. So a fault on the camera's I2C lines can no
-// longer take the mux / expander / BME688 down. The camera also starts only when asked for
-// (Tools > Camera on the screen, Start on the web page), never by itself at boot.
-//
-// Power-down is MCP23017 GPB0 (high = off). Frames are 320x240 RGB565 in PSRAM.
+
+
+
+
+
+
+
+
+
 #include "camera.h"
 #include <string.h>
 #include <stdio.h>
@@ -29,22 +29,22 @@ static const char *TAG = "cam";
 static volatile cam_state_t s_state = CAM_OFF;
 EXT_RAM_BSS_ATTR static char s_detail[320];
 EXT_RAM_BSS_ATTR static char s_log[160];
-static SemaphoreHandle_t s_mtx;                 // one user of the frame buffers at a time
+static SemaphoreHandle_t s_mtx;
 static volatile uint32_t s_frames = 0, s_seq = 0;
 static volatile float s_fps = 0;
 static volatile bool s_preview = false;
-static uint8_t *s_prev = NULL;                  // CAM_W x CAM_H RGB565 in PSRAM
+static uint8_t *s_prev = NULL;
 static bool s_mirror = false, s_flip = false;
 static bool s_psram_dma = true;
-static volatile bool s_running = false;         // start task alive
-static bool s_diag_clk = false;                 // our own test clock on XCLK is running
+static volatile bool s_running = false;
+static bool s_diag_clk = false;
 static bool s_shutdown_reg = false;
-static volatile bool s_stop = false;            // ask cam_task to switch the camera off
+static volatile bool s_stop = false;
 
-static void cam_power(bool on) { board_mcp_set_b(MCP_B_CAM_PWDN, !on); }   // PWDN is active high
-static void cam_shutdown(void) { board_cam_i2c(false); cam_power(false); }  // before a restart
+static void cam_power(bool on) { board_mcp_set_b(MCP_B_CAM_PWDN, !on); }
+static void cam_shutdown(void) { board_cam_i2c(false); cam_power(false); }
 
-// ---- capture the camera driver's log lines during init, so the reason shows on the screen ----
+
 static vprintf_like_t s_old_vprintf;
 static int cam_vprintf(const char *fmt, va_list ap)
 {
@@ -54,7 +54,7 @@ static int cam_vprintf(const char *fmt, va_list ap)
     va_end(cp);
     if (strstr(line, "PID") || strstr(line, "Detected") || strstr(line, "SCCB") || strstr(line, "sccb") ||
         strstr(line, "not supported") || strstr(line, "probe failed") || strstr(line, "failed with")) {
-        char *m = strstr(line, ": ");               // drop the "E (1234) camera" prefix
+        char *m = strstr(line, ": ");
         const char *t = m ? m + 2 : line;
         size_t l = strlen(s_log);
         if (l < sizeof(s_log) - 4) snprintf(s_log + l, sizeof(s_log) - l, "%s%.*s", l ? " | " : "", (int)strcspn(t, "\r\n"), t);
@@ -62,7 +62,7 @@ static int cam_vprintf(const char *fmt, va_list ap)
     return s_old_vprintf ? s_old_vprintf(fmt, ap) : vprintf(fmt, ap);
 }
 
-// ---- our own 20 MHz test clock on XCLK (LEDC), for the diagnosis after a failed start ----
+
 static void diag_clock(bool on)
 {
     if (on && !s_diag_clk) {
@@ -78,7 +78,7 @@ static void diag_clock(bool on)
     }
 }
 
-// After a failed start: run a test clock, open ch2 safely, and ask the camera directly.
+
 static void cam_diagnose(const char *why)
 {
     diag_clock(true);
@@ -89,7 +89,7 @@ static void cam_diagnose(const char *why)
     board_i2c_lock();
     bool open = board_cam_i2c(true);
     if (open) {
-        // anything new on the bus now is on ch2 (MCP 20 and BME 76/77 live on ch0 / ch1)
+
         for (uint8_t a = 0x08; a < 0x70; a++) {
             if (a == 0x20) continue;
             if (i2c_master_probe(bus, a, 20) == ESP_OK) {
@@ -131,12 +131,12 @@ static esp_err_t cam_init_once(bool psram_dma)
 {
     camera_config_t c;
     memset(&c, 0, sizeof(c));
-    c.pin_pwdn = -1;                  // on the MCP23017, handled above
-    c.pin_reset = -1;                 // RT is pulled up on the breakout
+    c.pin_pwdn = -1;
+    c.pin_reset = -1;
     c.pin_xclk = CAM_PIN_XCLK;
-    c.pin_sccb_sda = -1;              // use the board's existing I2C bus ...
+    c.pin_sccb_sda = -1;
     c.pin_sccb_scl = -1;
-    c.sccb_i2c_port = I2C_ROOT_PORT;  // ... port 0, with mux ch2 opened just for this
+    c.sccb_i2c_port = I2C_ROOT_PORT;
     c.pin_d0 = CAM_PIN_D2; c.pin_d1 = CAM_PIN_D3; c.pin_d2 = CAM_PIN_D4; c.pin_d3 = CAM_PIN_D5;
     c.pin_d4 = CAM_PIN_D6; c.pin_d5 = CAM_PIN_D7; c.pin_d6 = CAM_PIN_D8; c.pin_d7 = CAM_PIN_D9;
     c.pin_vsync = CAM_PIN_VSYNC;
@@ -145,14 +145,14 @@ static esp_err_t cam_init_once(bool psram_dma)
     c.xclk_freq_hz = 20000000;
     c.ledc_timer = LEDC_TIMER_0;
     c.ledc_channel = LEDC_CHANNEL_0;
-    c.pixel_format = PIXFORMAT_RGB565;  // raw pixels: direct to the LCD now, face detection later
-    c.frame_size = FRAMESIZE_QVGA;      // 320 x 240
+    c.pixel_format = PIXFORMAT_RGB565;
+    c.frame_size = FRAMESIZE_QVGA;
     c.jpeg_quality = 12;
     c.fb_count = 2;
     c.fb_location = CAMERA_FB_IN_PSRAM;
     c.grab_mode = CAMERA_GRAB_LATEST;
-    esp_camera_set_psram_mode(psram_dma);   // DMA straight into PSRAM: no 32 KB internal buffer
-    board_i2c_lock();                       // nothing else uses the bus while ch2 is open
+    esp_camera_set_psram_mode(psram_dma);
+    board_i2c_lock();
     esp_err_t e;
     if (!board_cam_i2c(true)) e = ESP_ERR_INVALID_STATE;
     else { e = esp_camera_init(&c); board_cam_i2c(false); }
@@ -181,7 +181,7 @@ static void cam_task(void *arg)
     snprintf(s_detail, sizeof(s_detail), "powering up");
     diag_clock(false);
     esp_camera_deinit();
-    cam_power(false); vTaskDelay(pdMS_TO_TICKS(20));   // clean power-up
+    cam_power(false); vTaskDelay(pdMS_TO_TICKS(20));
     cam_power(true);
     vTaskDelay(pdMS_TO_TICKS(100));
     if (!s_shutdown_reg) { esp_register_shutdown_handler(cam_shutdown); s_shutdown_reg = true; }
@@ -189,7 +189,7 @@ static void cam_task(void *arg)
     s_old_vprintf = esp_log_set_vprintf(cam_vprintf);
     s_psram_dma = true;
     esp_err_t e = cam_init_once(true);
-    if (e != ESP_OK && e != ESP_ERR_INVALID_STATE && e != ESP_ERR_NOT_SUPPORTED) {   // memory trouble: small internal DMA
+    if (e != ESP_OK && e != ESP_ERR_INVALID_STATE && e != ESP_ERR_NOT_SUPPORTED) {
         ESP_LOGW(TAG, "init with PSRAM DMA failed (%s) - retrying with internal DMA", esp_err_to_name(e));
         esp_camera_deinit();
         vTaskDelay(pdMS_TO_TICKS(100));
@@ -213,7 +213,7 @@ static void cam_task(void *arg)
     board_i2c_lock();
     if (s && board_cam_i2c(true)) { s->set_hmirror(s, s_mirror); s->set_vflip(s, s_flip); board_cam_i2c(false); }
     board_i2c_unlock();
-    // prove the data lines (D2-D9, PCLK, VSYNC, HREF) work: a full frame has to arrive
+
     camera_fb_t *fb = NULL;
     for (int i = 0; i < 3 && !fb; i++) fb = esp_camera_fb_get();
     if (!fb || fb->len < CAM_W * CAM_H * 2) {
@@ -233,7 +233,7 @@ static void cam_task(void *arg)
 
     int64_t last = 0;
     while (1) {
-        if (s_stop) {                                // switch off: frees the frame buffers, camera powered down
+        if (s_stop) {
             xSemaphoreTake(s_mtx, portMAX_DELAY);
             esp_camera_deinit();
             cam_power(false);
@@ -255,24 +255,24 @@ static void cam_task(void *arg)
             last = now;
         }
         xSemaphoreGive(s_mtx);
-        vTaskDelay(pdMS_TO_TICKS(40));          // ~10-15 fps is plenty for the screen
+        vTaskDelay(pdMS_TO_TICKS(40));
     }
 }
 
 static void cam_spawn(void)
 {
     s_running = true;
-    // stack in PSRAM (this task never writes flash), so the camera costs almost no internal RAM
+
     if (xTaskCreatePinnedToCoreWithCaps(cam_task, "camera", 4096, NULL, 3, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
         xTaskCreatePinnedToCore(cam_task, "camera", 4096, NULL, 3, NULL, 0);
 }
-void camera_start_async(void)                   // starts the camera if it is not running yet
+void camera_start_async(void)
 {
     if (!s_mtx) {
         s_mtx = xSemaphoreCreateMutex();
         s_prev = heap_caps_calloc(1, CAM_W * CAM_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     }
-    for (int i = 0; i < 40 && s_stop && s_running; i++) vTaskDelay(pdMS_TO_TICKS(50));   // a switch-off is finishing
+    for (int i = 0; i < 40 && s_stop && s_running; i++) vTaskDelay(pdMS_TO_TICKS(50));
     if (s_running || s_state == CAM_OK) return;
     cam_spawn();
 }
@@ -284,7 +284,7 @@ esp_err_t camera_snapshot(uint8_t *dst)
     if (s_state != CAM_OK || s_stop || !dst) return ESP_ERR_INVALID_STATE;
     xSemaphoreTake(s_mtx, portMAX_DELAY);
     camera_fb_t *fb = esp_camera_fb_get();
-    if (fb) { esp_camera_fb_return(fb); fb = esp_camera_fb_get(); }   // drop the queued one: a fresh still
+    if (fb) { esp_camera_fb_return(fb); fb = esp_camera_fb_get(); }
     esp_err_t e = ESP_FAIL;
     if (fb) {
         if (fb->len >= CAM_W * CAM_H * 2) { memcpy(dst, fb->buf, CAM_W * CAM_H * 2); e = ESP_OK; }

@@ -15,7 +15,7 @@ import paho.mqtt.client as mqtt
 
 from store import store
 
-BROKER_HOST = "localhost"     # broker runs on the Pi itself
+BROKER_HOST = "localhost"
 BROKER_PORT = 1883
 
 TOPIC_DATA = "sentry/+/data"
@@ -23,7 +23,7 @@ TOPIC_STATUS = "sentry/+/status"
 
 
 def _node_from_topic(topic):
-    # sentry/closet1/data -> closet1
+
     parts = topic.split("/")
     return parts[1] if len(parts) >= 3 else None
 
@@ -48,7 +48,7 @@ def on_message(client, userdata, msg):
         print(f"[mqtt] {node} status -> {payload}")
         return
 
-    # data topic: parse JSON
+
     try:
         data = json.loads(payload)
     except json.JSONDecodeError:
@@ -69,8 +69,8 @@ def _timeout_loop():
 
 
 def start(client_id=None):
-    # Each process needs its own client_id, or the broker will disconnect one
-    # when the other connects with the same id.
+
+
     if client_id is None:
         client_id = f"sentry-hub-{os.getpid()}"
     client = mqtt.Client(client_id=client_id)

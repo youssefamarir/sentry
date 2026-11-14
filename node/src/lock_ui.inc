@@ -1,26 +1,26 @@
-// ================= FACE UNLOCK (lock screen, enrolment, backup PIN) =================
-// Included from main.c after ui_v6.inc. Still photos only: the worker takes one 320x240 picture about
-// twice a second, looks for a face, and (lock screen) compares it with the enrolled faceprints.
-// When nobody needs it, the camera is switched off and the models are freed.
+
+
+
+
 #include "face.h"
 
 typedef enum { FJ_NONE = 0, FJ_SCAN, FJ_ENROLL, FJ_TEST } fjob_t;
 static volatile fjob_t fw_job = FJ_NONE;
 static volatile bool g_locked = false;
-static volatile bool fw_unlock = false;         // worker -> UI: face matched
-static volatile int  fw_unlock_who = -1;        // ... and whose face it was
-static int g_unlock_who = -1;                   // who unlocked last (shown on the web page)
+static volatile bool fw_unlock = false;
+static volatile int  fw_unlock_who = -1;
+static int g_unlock_who = -1;
 static int64_t g_unlock_ms = 0;
-static volatile bool fw_enroll_done = false;    // worker -> UI: all samples collected
+static volatile bool fw_enroll_done = false;
 static volatile int  fw_enroll_n = 0;
-static volatile uint32_t fw_seq = 0;            // a new still landed in fw_still
+static volatile uint32_t fw_seq = 0;
 static volatile face_result_t fw_res;
 static char fw_msg[96] = "";
 static volatile uint32_t fw_msg_col = COL_TEXT;
-static uint8_t *fw_still = NULL;                // 320x240 RGB565 shown on screen (PSRAM)
-static uint8_t *fw_work = NULL;                 // the still being analysed (PSRAM)
-static float *fw_feats = NULL;                  // FACE_SAMPLES faceprints during enrolment (PSRAM)
-static bool fw_store_ok = false;                // 'faces' partition present
+static uint8_t *fw_still = NULL;
+static uint8_t *fw_work = NULL;
+static float *fw_feats = NULL;
+static bool fw_store_ok = false;
 
 static void fw_say(const char *m, uint32_t col) { snprintf(fw_msg, sizeof(fw_msg), "%s", m); fw_msg_col = col; }
 
@@ -32,7 +32,7 @@ static void face_worker(void *arg)
     while (1) {
         fjob_t job = fw_job;
         if (job == FJ_NONE) {
-            if (ready && !g_locked && tm_kind != 9) {        // nobody needs it (camera tool closed): give everything back
+            if (ready && !g_locked && tm_kind != 9) {
                 if (!idle_since) idle_since = esp_timer_get_time();
                 if (esp_timer_get_time() - idle_since > 3000000) {
                     face_models_free(); camera_stop(); ready = false;
@@ -64,11 +64,11 @@ static void face_worker(void *arg)
         face_result_t r = face_process(fw_work, CAM_W, CAM_H, !enroll, slot);
         fw_res = r;
         fw_seq++;
-        if (fw_job != job) continue;                         // cancelled while we were thinking
+        if (fw_job != job) continue;
         if (!r.found) fw_say(enroll ? "Look straight at the camera" : "Look at the camera and hold still", COL_TEXT);
         else if (r.too_small) fw_say("Move a little closer", COL_WARN);
         else if (enroll) {
-            bool same = true;                                // every photo must be the same person as the first
+            bool same = true;
             if (fw_enroll_n > 0) {
                 float dot = 0; int n = face_feat_len();
                 for (int i = 0; i < n; i++) dot += fw_feats[i] * slot[i];
@@ -80,7 +80,7 @@ static void face_worker(void *arg)
                 char b[64]; snprintf(b, sizeof(b), "Photo %d of %d - hold still...", fw_enroll_n, FACE_SAMPLES);
                 fw_say(b, COL_OK);
                 if (fw_enroll_n >= FACE_SAMPLES) { fw_say("Got it - saving...", COL_OK); fw_enroll_done = true; fw_job = FJ_NONE; continue; }
-                vTaskDelay(pdMS_TO_TICKS(500));              // a little movement between samples helps
+                vTaskDelay(pdMS_TO_TICKS(500));
             }
         } else if (r.sim >= FACE_MATCH_THR) {
             char b[64]; snprintf(b, sizeof(b), "%s %s  (%.0f%% match)", job == FJ_SCAN ? "Welcome," : "Matches", face_slot_name(r.who), r.sim * 100);
@@ -93,25 +93,25 @@ static void face_worker(void *arg)
             fw_say(b, COL_WARN);
         }
         int64_t spent = (esp_timer_get_time() - t0) / 1000;
-        if (spent < 450) vTaskDelay(pdMS_TO_TICKS(450 - spent));   // about 2 stills a second
+        if (spent < 450) vTaskDelay(pdMS_TO_TICKS(450 - spent));
     }
 }
 
-// ---------- PIN pad (shared by unlock, set PIN and change PIN) ----------
+
 typedef enum { PP_UNLOCK = 0, PP_NEW1, PP_NEW2 } pp_mode_t;
 static lv_obj_t *pp_ov, *pp_title, *pp_dots, *pp_msg;
 static char pp_buf[8], pp_first[8];
 static pp_mode_t pp_mode;
-static void (*pp_done)(const char *pin) = NULL;   // NEW mode: called with the confirmed PIN
+static void (*pp_done)(const char *pin) = NULL;
 static int pp_fails = 0;
 static int64_t pp_block_until = 0;
 static void lock_unlock(int who);
-static void pp_close(void) { if (pp_ov) { lv_obj_del_async(pp_ov); pp_ov = NULL; } }   // async: may run inside its own key callback
+static void pp_close(void) { if (pp_ov) { lv_obj_del_async(pp_ov); pp_ov = NULL; } }
 static void pp_close_cb(lv_event_t *e) { (void)e; pp_close(); }
 static void pp_show_dots(void)
 {
     char b[24] = ""; size_t n = strlen(pp_buf);
-    for (size_t i = 0; i < 6; i++) strcat(b, i < n ? "* " : "_ ");   // typed / still to type
+    for (size_t i = 0; i < 6; i++) strcat(b, i < n ? "* " : "_ ");
     set_text(pp_dots, b);
 }
 static void pp_key_cb(lv_event_t *e)
@@ -185,7 +185,7 @@ static void pp_open(pp_mode_t mode, const char *title, void (*done)(const char *
     pp_show_dots();
 }
 
-// ---------- lock screen ----------
+
 static lv_obj_t *lk_ov, *lk_img, *lk_box, *lk_msg, *lk_status, *lk_hint;
 static lv_img_dsc_t lk_dsc;
 static uint32_t lk_seen;
@@ -205,7 +205,7 @@ static void lock_unlock(int who)
 }
 static void lock_show(void)
 {
-    if (!face_enrolled() || !face_pin_set()) return;      // no faceprint or no PIN: never lock anyone out
+    if (!face_enrolled() || !face_pin_set()) return;
     g_locked = true;
     if (lk_ov) return;
     tool_close();
@@ -234,7 +234,7 @@ static void lock_show(void)
     lv_img_set_src(lk_img, &lk_dsc);
     lv_obj_add_flag(lk_img, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(lk_img, LV_OBJ_FLAG_CLICKABLE);
-    lk_box = lv_obj_create(lk_ov);                           // frame around the detected face
+    lk_box = lv_obj_create(lk_ov);
     lv_obj_remove_style_all(lk_box);
     lv_obj_set_style_border_width(lk_box, 2, 0);
     lv_obj_set_style_border_color(lk_box, lv_color_hex(COL_GOLD), 0);
@@ -251,7 +251,7 @@ static void lock_show(void)
     lv_label_set_long_mode(lk_hint, LV_LABEL_LONG_WRAP);
     lv_obj_t *p = btn(lk_ov, 134, 44, "Use PIN", lk_pin_cb, NULL);
     lv_obj_set_pos(p, 338, 236);
-    lk_status = lbl(lk_ov, &lv_font_montserrat_12, COL_MUTED, "");   // alarms still show while locked
+    lk_status = lbl(lk_ov, &lv_font_montserrat_12, COL_MUTED, "");
     lv_obj_set_pos(lk_status, 8, 292);
     lv_obj_set_width(lk_status, 464);
     lv_label_set_long_mode(lk_status, LV_LABEL_LONG_DOT);
@@ -259,7 +259,7 @@ static void lock_show(void)
     lk_seen = fw_seq;
     lk_scan();
 }
-static void lock_tick(void)                       // called from the UI loop
+static void lock_tick(void)
 {
     if (fw_unlock && g_locked) { fw_unlock = false; lock_unlock(fw_unlock_who); return; }
     if (!lk_ov) return;
@@ -275,15 +275,15 @@ static void lock_tick(void)                       // called from the UI loop
             lv_obj_clear_flag(lk_box, LV_OBJ_FLAG_HIDDEN);
         } else lv_obj_add_flag(lk_box, LV_OBJ_FLAG_HIDDEN);
     }
-    if (fw_job == FJ_SCAN && esp_timer_get_time() - lk_scan_start > 60000000) {   // stop after a minute, save power
+    if (fw_job == FJ_SCAN && esp_timer_get_time() - lk_scan_start > 60000000) {
         fw_job = FJ_NONE;
         fw_say("Tap the screen to scan again", COL_MUTED);
     }
     set_text(lk_msg, fw_msg); set_col(lk_msg, fw_msg_col);
     set_text(lk_status, alarm_msg[0] ? alarm_msg : "Sensors are running normally while locked.");
     set_col(lk_status, alarm_msg[0] ? COL_BAD : COL_MUTED);
-    // keep the lock screen on top (a pop-up created later must not cover it): only the PIN pad and the
-    // brightness veil may sit above it. Re-stack only when something else got above, so nothing redraws.
+
+
     int cnt = (int)lv_obj_get_child_cnt(lv_layer_top());
     int allowed = (pp_ov ? 1 : 0) + (dim_ov ? 1 : 0);
     if ((int)lv_obj_get_index(lk_ov) < cnt - 1 - allowed) {
@@ -293,12 +293,12 @@ static void lock_tick(void)                       // called from the UI loop
     }
 }
 
-// ---------- Face ID tool (Tools page): Admin 1-3, each with their own face and PIN ----------
+
 static lv_obj_t *fid_img, *fid_info, *fid_msg, *fid_enroll_lbl, *fid_slot_lbl;
 static lv_img_dsc_t fid_dsc;
 static uint32_t fid_seen;
 static lv_timer_t *fid_tmr;
-static int fid_slot = 0;                          // admin being set up
+static int fid_slot = 0;
 static void fid_refresh_info(void)
 {
     char b[260];
@@ -318,7 +318,7 @@ static void fid_refresh_info(void)
 }
 static void fid_saved_pin(const char *pin);
 static void fid_changed_pin(const char *pin);
-static void fid_pin_taken(void (*again)(const char *))   // PIN belongs to another admin: ask for another one
+static void fid_pin_taken(void (*again)(const char *))
 {
     pp_open(PP_NEW1, "That PIN belongs to another admin - choose a different one", again);
     set_text(pp_msg, "Every admin needs their own PIN");
@@ -345,7 +345,7 @@ static void fid_changed_pin(const char *pin)
 static void fid_slot_cb(lv_event_t *e)
 {
     (void)e;
-    if (fw_job == FJ_ENROLL) return;              // finish (or close) the enrolment first
+    if (fw_job == FJ_ENROLL) return;
     fid_slot = (fid_slot + 1) % FACE_SLOTS;
     char b[64]; snprintf(b, sizeof(b), "%s selected - %s", face_slot_name(fid_slot), face_slot_used(fid_slot) ? "enrolled" : "press Enrol");
     fw_say(b, COL_MUTED);
@@ -386,7 +386,7 @@ static void fid_tick(lv_timer_t *t)
     if (fw_seq != fid_seen && fid_img) { fid_seen = fw_seq; lv_obj_clear_flag(fid_img, LV_OBJ_FLAG_HIDDEN); lv_obj_invalidate(fid_img); }
     if (fw_enroll_done) {
         fw_enroll_done = false;
-        // the same face must not be saved under two admins - it would unlock as either
+
         int other = -1; float sim = -1;
         for (int k = 0; k < fw_enroll_n; k++) {
             float sk; int o = face_match(fw_feats + (size_t)k * FACE_FEAT_MAX, fid_slot, &sk);
@@ -395,7 +395,7 @@ static void fid_tick(lv_timer_t *t)
         if (other >= 0 && sim >= FACE_MATCH_THR) {
             char b[96]; snprintf(b, sizeof(b), "This face is already %s (%.0f%%) - not saved.", face_slot_name(other), sim * 100);
             fw_say(b, COL_BAD);
-        } else if (face_slot_pin(fid_slot)) fid_saved_pin(NULL);   // re-enrol: keep this admin's PIN
+        } else if (face_slot_pin(fid_slot)) fid_saved_pin(NULL);
         else {
             static char title[64]; snprintf(title, sizeof(title), "Choose a PIN for %s (4-6 digits)", face_slot_name(fid_slot));
             pp_open(PP_NEW1, title, fid_saved_pin);
@@ -434,7 +434,7 @@ static void tool_faceid(void)
     lv_obj_set_pos(fid_msg, 16, 214);
     lv_obj_set_width(fid_msg, 300);
     lv_label_set_long_mode(fid_msg, LV_LABEL_LONG_DOT);
-    // right column: which admin, then what to do with them (6 buttons fit the 268 px body)
+
     static const struct { const char *t; lv_event_cb_t cb; } B[6] = {
         { "Admin 1", fid_slot_cb }, { "Enrol", fid_enroll_cb }, { "Test", fid_test_cb },
         { "Change PIN", fid_pin_cb }, { "Hold: delete", fid_delete_cb }, { "Lock now", fid_lock_cb } };
@@ -452,19 +452,19 @@ static void tool_faceid(void)
 }
 
 static void lock_boot_cb(lv_timer_t *t) { (void)t; lock_show(); }
-static void lock_init(void)                         // at boot, after the UI exists
+static void lock_init(void)
 {
     fw_store_ok = face_store_load() != ESP_ERR_NOT_FOUND;
     fw_still = heap_caps_calloc(1, CAM_W * CAM_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     fw_work = heap_caps_calloc(1, CAM_W * CAM_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     fw_feats = heap_caps_calloc(FACE_SAMPLES * FACE_FEAT_MAX, sizeof(float), MALLOC_CAP_SPIRAM);
     if (!fw_still || !fw_work || !fw_feats) { ESP_LOGE(TAG, "face: no PSRAM"); return; }
-    // inference stack in PSRAM: this task never writes flash (saving happens in the UI task)
+
     if (xTaskCreatePinnedToCoreWithCaps(face_worker, "face", 16384, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
         ESP_LOGE(TAG, "face: worker task not started");
     if (face_enrolled() && face_pin_set()) {
-        g_locked = true;                                    // locked from the first moment ...
-        lv_timer_t *t = lv_timer_create(lock_boot_cb, 2200, NULL);   // ... lock screen appears as the splash ends
+        g_locked = true;
+        lv_timer_t *t = lv_timer_create(lock_boot_cb, 2200, NULL);
         lv_timer_set_repeat_count(t, 1);
     }
 }

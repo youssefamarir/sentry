@@ -10,17 +10,17 @@ import json
 import os
 import urllib.request
 
-# same key / location the node uses
-OWM_API_KEY = os.environ.get("OWM_API_KEY", "")  # set your own key, or export OWM_API_KEY
+
+OWM_API_KEY = os.environ.get("OWM_API_KEY", "")
 OWM_LAT = "28.54"
 OWM_LON = "-81.38"
 CITY = "Orlando, FL"
 
 _state = {
     "ok": False,
-    "temp": None,      # deg F
-    "cond": "",        # Clear / Clouds / Rain ...
-    "desc": "",        # "broken clouds"
+    "temp": None,
+    "cond": "",
+    "desc": "",
     "hi": None,
     "lo": None,
     "humidity": None,
@@ -61,7 +61,7 @@ def _loop():
     time.sleep(4)
     while True:
         _fetch_once()
-        time.sleep(10 * 60)   # refresh every 10 min
+        time.sleep(10 * 60)
 
 
 def start():

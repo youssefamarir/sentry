@@ -1,4 +1,4 @@
-// SENTRY face unlock - see face.h.
+
 #include "face.h"
 #include <string.h>
 #include <stdio.h>
@@ -14,8 +14,8 @@
 
 static const char *TAG = "face";
 
-// ---- v1 store (v8.5: one person) - only read, to move it into Admin 1 ----
-#define STORE_MAGIC 0x44494653u      // "SFID"
+
+#define STORE_MAGIC 0x44494653u
 #define V1_FEATS_OFFSET 128
 typedef struct {
     uint32_t magic;
@@ -26,7 +26,7 @@ typedef struct {
     uint32_t crc;
 } v1_hdr_t;
 
-// ---- v2 store (v8.6): FACE_SLOTS admins, each FACE_SAMPLES x FACE_FEAT_MAX floats at a fixed place ----
+
 #define STORE_VER 2
 #define FEATS_OFFSET 256
 #define SLOT_FLOATS (FACE_SAMPLES * FACE_FEAT_MAX)
@@ -34,20 +34,20 @@ typedef struct {
 typedef struct {
     uint8_t used, count, pin_set, pad;
     uint8_t salt[8];
-    uint8_t pin_hash[32];            // SHA-256(salt + PIN) - the PIN itself is never stored
+    uint8_t pin_hash[32];
 } slot_t;
 typedef struct {
     uint32_t magic;
     uint16_t ver, feat_len;
     slot_t   slot[FACE_SLOTS];
-    uint32_t crc;                    // over the header (crc = 0) and the whole faceprint area
+    uint32_t crc;
 } store_hdr_t;
 static_assert(sizeof(store_hdr_t) <= FEATS_OFFSET, "header too big");
 static_assert(FEATS_OFFSET + ALL_FLOATS * sizeof(float) <= 0x10000, "does not fit the 64 KB partition");
 
 static const esp_partition_t *s_part = nullptr;
-static store_hdr_t s_hdr;            // magic == 0 when nothing is stored
-static float *s_feats = nullptr;     // ALL_FLOATS in PSRAM
+static store_hdr_t s_hdr;
+static float *s_feats = nullptr;
 static HumanFaceDetect *s_det = nullptr;
 static HumanFaceFeat *s_feat = nullptr;
 
@@ -73,7 +73,7 @@ static bool slot_pin_is(const slot_t *s, const char *pin)
     uint8_t h[32];
     pin_hash(s->salt, pin, h);
     uint8_t d = 0;
-    for (int i = 0; i < 32; i++) d |= h[i] ^ s->pin_hash[i];   // constant time
+    for (int i = 0; i < 32; i++) d |= h[i] ^ s->pin_hash[i];
     return d == 0;
 }
 static inline bool ok_slot(int s) { return s >= 0 && s < FACE_SLOTS; }
@@ -81,7 +81,7 @@ static inline bool have(void) { return s_hdr.magic == STORE_MAGIC; }
 
 static esp_err_t store_write(const store_hdr_t *h, const float *feats);
 
-// v8.5 kept one person in a different layout: move it into Admin 1, keeping its PIN.
+
 static esp_err_t migrate_v1(const v1_hdr_t *o)
 {
     if (o->feat_len == 0 || o->feat_len > FACE_FEAT_MAX || o->count == 0 || o->count > 16) return ESP_ERR_INVALID_STATE;
@@ -141,7 +141,7 @@ extern "C" bool face_pin_set(void) { for (int s = 0; s < FACE_SLOTS; s++) if (fa
 extern "C" int face_pin_check(const char *pin)
 {
     int hit = -1;
-    for (int s = 0; s < FACE_SLOTS; s++) if (face_slot_used(s) && slot_pin_is(&s_hdr.slot[s], pin)) hit = s;   // check all: same time
+    for (int s = 0; s < FACE_SLOTS; s++) if (face_slot_used(s) && slot_pin_is(&s_hdr.slot[s], pin)) hit = s;
     return hit;
 }
 extern "C" bool face_pin_in_use(const char *pin, int except)
@@ -158,7 +158,7 @@ extern "C" int face_match(const float *f, int except, float *sim_out)
         for (int k = 0; k < s_hdr.slot[s].count; k++) {
             const float *e = s_feats + (size_t)s * SLOT_FLOATS + (size_t)k * FACE_FEAT_MAX;
             float dot = 0;
-            for (int i = 0; i < n; i++) dot += e[i] * f[i];   // both L2-normalised: dot = cosine similarity
+            for (int i = 0; i < n; i++) dot += e[i] * f[i];
             if (dot > bestsim) { bestsim = dot; best = s; }
         }
     }
@@ -166,10 +166,10 @@ extern "C" int face_match(const float *f, int except, float *sim_out)
     return best;
 }
 
-// While the face engine is loaded, ordinary malloc()/new of more than 64 bytes goes to PSRAM instead of
-// internal RAM (normally only blocks over 4 KB do). The models are thousands of small C++ objects, and in
-// internal RAM they used up the node's working memory and set off the "Low memory" warning.
-#define EXTMEM_NORMAL 4096        // = CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
+
+
+
+#define EXTMEM_NORMAL 4096
 #define EXTMEM_FACE   64
 extern "C" bool face_models_load(void)
 {
@@ -224,11 +224,11 @@ static esp_err_t store_write(const store_hdr_t *h, const float *feats)
     size_t erase = (FEATS_OFFSET + fb + 4095) & ~(size_t)4095;
     esp_err_t e = esp_partition_erase_range(s_part, 0, erase);
     if (e == ESP_OK) e = esp_partition_write(s_part, FEATS_OFFSET, feats, fb);
-    if (e == ESP_OK) e = esp_partition_write(s_part, 0, h, sizeof(*h));     // header last: a cut-off write stays invalid
+    if (e == ESP_OK) e = esp_partition_write(s_part, 0, h, sizeof(*h));
     if (e == ESP_OK) e = face_store_load();
     return e;
 }
-// Working copies of the current store, for a change
+
 static bool edit_begin(store_hdr_t *h, float **f)
 {
     *f = (float *)heap_caps_calloc(ALL_FLOATS, sizeof(float), MALLOC_CAP_SPIRAM);
@@ -252,7 +252,7 @@ extern "C" esp_err_t face_save_slot(int s, const float *feats, int n, const char
     store_hdr_t h; float *f;
     if (!edit_begin(&h, &f)) return ESP_ERR_NO_MEM;
     int len = face_feat_len();
-    if (h.feat_len != len) {                     // first enrolment ever, or a different model: start clean
+    if (h.feat_len != len) {
         memset(&h.slot, 0, sizeof(h.slot)); memset(f, 0, ALL_FLOATS * sizeof(float)); h.feat_len = (uint16_t)len;
     }
     float *dst = f + (size_t)s * SLOT_FLOATS;

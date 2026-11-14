@@ -129,7 +129,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 </header>
 <main>
 
-<!-- OVERVIEW -->
+
 <section id="overview" class="on">
  <div class="banner ok" id="ovBanner">&#10003; All readings normal</div>
  <div class="grid g3" id="tiles"></div>
@@ -159,14 +159,14 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
  </div>
 </section>
 
-<!-- WARNINGS -->
+
 <section id="warnings">
  <div class="row" style="justify-content:space-between"><div class="seg" id="wSeg"><button data-w="a" class="on">Active</button><button data-w="h">History</button><button data-w="m">Maintenance</button><button data-w="r">All warning types</button></div>
  <button class="btn red" id="clearLog" style="margin-bottom:14px">Clear log</button></div>
  <div id="wBody"></div>
 </section>
 
-<!-- NETWORK -->
+
 <section id="network">
  <div class="grid g2">
   <div class="card"><h3>Wi-Fi</h3><dl class="kv" id="nWifi"></dl></div>
@@ -189,7 +189,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
  </div>
 </section>
 
-<!-- EMAIL -->
+
 <section id="email">
  <div class="grid g2">
   <div class="card"><h3>Status</h3><div class="banner ok" id="emBanner" style="cursor:default">...</div><dl class="kv" id="emKv"></dl>
@@ -212,7 +212,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
  </div>
 </section>
 
-<!-- SETTINGS -->
+
 <section id="settings">
  <div class="grid g2">
   <div class="card"><h3>Device</h3>
@@ -254,7 +254,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
  </div>
 </section>
 
-<!-- GUIDE -->
+
 <section id="camera">
  <div class="grid g2w">
   <div class="card"><div class="row" style="justify-content:space-between"><h3>Live view</h3><span class="note" style="margin:0" id="camFps"></span></div>
@@ -411,13 +411,13 @@ function fval(e,v){const c=uc();switch(e.key){case'temp_high':case'temp_low':cas
  case'wifi_down':return WR[v]||('code '+v);case'pressure_drop':return'-'+v.toFixed(2)+' inHg in 3 h';case'reboot':return RR[v]||'unknown';case'low_memory':return v.toFixed(0)+' KB free';default:return''}}
 const title=e=>(EI[e.ty]||{}).title||e.key;
 
-// ---------- tabs ----------
+
 function tab(t){$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$$('main>section').forEach(s=>s.classList.toggle('on',s.id==t));
  history.replaceState(null,'','#'+t);if(t=='warnings')loadEvents();if(t=='overview')requestAnimationFrame(charts);if(t=='network'||t=='email'||t=='settings')loadInfo().then(fillForms);if(t=='camera')camStatus();else camStop();window.scrollTo(0,0)}
 $$('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 
-// ---------- live status ----------
-// live link: readings pushed every 0.5 s; every 2 s we ping and time the answer
+
+
 let WS=null,pid=0,pend={},rtt=0,rttHist=[],lastMsg=0,gap=0;
 function connectWS(){try{WS=new WebSocket('ws://'+location.host+'/ws');
  WS.onmessage=m=>{try{const j=JSON.parse(m.data);const n=performance.now();
@@ -470,7 +470,7 @@ function renderLive(){
 $('#muteBtn').onclick=()=>get('/api/set?buzzer='+(S.muted?1:0)).then(()=>{S.muted=!S.muted;renderLive()});
 setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
 
-// ---------- info (wifi, system, email, hub) ----------
+
 function kv(rows){return rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
 function sig(r){const q=r<=-95?0:r>=-45?100:(r+95)*2,c=r>=-60?'var(--ok)':r>=-75?'var(--warn)':'var(--bad)';return`<span class="sig"><i style="width:${q}%;background:${c}"></i></span>${r} dBm`}
 function loadInfo(){return get('/api/info').then(j=>{I=j;renderInfo();renderLat();return j}).catch(()=>{})}
@@ -492,7 +492,7 @@ function renderInfo(){
   ['Face unlock',y.face?(y.locked?'<span style="color:var(--warn)">screen locked</span>':'on')+' · '+esc(y.admins||'')+(y.unlock_by?' · last unlock: '+esc(y.unlock_by)+(y.unlock_ago>=0?' '+ago(y.unlock_ago)+' ago':''):''):'off (Tools &rarr; Face ID on the screen)'],
   ['Smoke sensor',esc(S.smoke_state||'--')],['Fan',y.fan?'running':'off'],['Calibration',(y.toffs>=0?'+':'')+y.toffs.toFixed(1)+'°F · '+(y.hoffs>=0?'+':'')+y.hoffs+'% RH · '+(y.poffs>=0?'+':'')+(+y.poffs||0).toFixed(2)+' inHg · IAQ '+(y.iaqoffs>=0?'+':'')+(y.iaqoffs||0)],
   ['Memory',Math.round(y.heap/1024)+' KB free (min '+Math.round(y.heap_min/1024)+')'],['E-mail alerts',m.ready?(m.on?'on → '+esc(m.to):'off'):'not set up']]);
- // email status
+
  const b=$('#emBanner');let cls='ok',txt='✓ Ready - alerts are live';
  if(!m.ready){cls='bad';txt='Not set up yet'}else if(!m.on){cls='warn';txt='Set up, but alerts are OFF'}else if(m.state==1){cls='warn';txt='Sending...'}else if(m.state==3){cls='bad';txt='Last e-mail failed: '+m.error}else if(!w.conn){cls='warn';txt='Waiting for Wi-Fi'}
  b.className='banner '+cls;b.textContent=txt;
@@ -507,7 +507,7 @@ function fillForms(){
 }
 setInterval(loadInfo,4000);
 
-// ---------- warnings ----------
+
 function loadEvents(){return get('/api/events').then(j=>{E=j;renderWarn();ovBan()}).catch(()=>{})}
 setInterval(loadEvents,5000);
 function ovBan(){const b=$('#ovBanner');if(!E)return;const a=E.events.filter(e=>e.active);
@@ -550,7 +550,7 @@ function warnTable(){return`<div class="card" style="overflow-x:auto"><table><th
 $$('#wSeg button').forEach(b=>b.onclick=()=>{wTab=b.dataset.w;$$('#wSeg button').forEach(x=>x.classList.toggle('on',x==b));renderWarn()});
 $('#clearLog').onclick=()=>{if(confirm('Clear the whole warning log and maintenance history?'))get('/api/cmd?do=clear_events').then(()=>setTimeout(loadEvents,800))};
 
-// ---------- network ----------
+
 let netPoll=null;
 $$('[data-run]').forEach(b=>b.onclick=()=>{$('#netOut').textContent='Running '+b.textContent+'...';$$('[data-run]').forEach(x=>x.disabled=true);
  get('/api/net?run='+b.dataset.run).then(()=>{clearInterval(netPoll);let n=0;netPoll=setInterval(()=>get('/api/net').then(j=>{if(j.out)$('#netOut').textContent=j.out;
@@ -563,14 +563,14 @@ $('#joinBtn').onclick=()=>{const s=$('#jSsid').value.trim();if(!s)return;$('#joi
  get('/api/cmd?do=join&ssid='+encodeURIComponent(s)+'&pass='+encodeURIComponent($('#jPass').value))};
 $('#i2cBtn').onclick=()=>{$('#i2cOut').textContent='Scanning the bus...';get('/api/i2c?start=1').then(()=>{let n=0;const t=setInterval(()=>get('/api/i2c').then(j=>{if((!j.busy&&++n>1)||n>15){clearInterval(t);$('#i2cOut').textContent=j.out||'No reply'}}),700)})};
 
-// ---------- email ----------
+
 function emQuery(extra){const p=new URLSearchParams({user:$('#emUser').value.trim(),to:$('#emTo').value.trim(),host:$('#emHost').value.trim(),port:$('#emPort').value,
  on:$('#emOn').value,level:$('#emLevel').value,resolved:$('#emRes').value});if($('#emPass').value)p.set('pass',$('#emPass').value);if(extra)p.set('test','1');return p}
 $('#emSave').onclick=()=>{const m=$('#emMsg');if(!/@/.test($('#emUser').value)||!/@/.test($('#emTo').value)){m.className='msg bad';m.textContent='Enter both e-mail addresses.';return}
  get('/api/email?'+emQuery(1)).then(()=>{m.className='msg ok';m.textContent='Saved. Test e-mail on its way - watch the status on the left.';$('#emPass').value='';setTimeout(loadInfo,1500)})};
 $('#emTest').onclick=()=>get('/api/email?test=1').then(()=>{$('#emTestMsg').className='msg ok';$('#emTestMsg').textContent='Sending... check your inbox (and spam) in a minute.';setTimeout(loadInfo,2000)});
 
-// ---------- settings ----------
+
 function okMsg(id,t){const m=$(id);m.className='msg ok';m.textContent=t;setTimeout(()=>m.textContent='',4000)}
 $('#sSave').onclick=()=>{SMK=+$('#sSmoke').value;return get('/api/set?'+new URLSearchParams({buzzer:$('#sBuzzer').value,bright:$('#sBright').value,units:$('#sUnits').value,smoke:$('#sSmoke').value,fan:$('#sFan').value,sleep:$('#sSleep').value,ap:$('#sAp').value}))
  .then(()=>{okMsg('#sMsg','Saved - the screen updates right away.');loadInfo()})};
@@ -591,7 +591,7 @@ $('#tcal').onclick=()=>get('/api/cmd?do=touchcal').then(()=>okMsg('#aMsg','Calib
 $('#iaqReset').onclick=()=>{if(confirm('Forget what the air-quality sensor has learned and start over? Do this after moving the node to a different room. The node restarts, and IAQ needs a few hours to be reliable again.'))get('/api/cmd?do=iaq_reset').then(()=>okMsg('#aMsg','Restarting - air quality relearns from scratch.'))};
 $('#reboot').onclick=()=>{if(confirm('Restart the node?'))get('/api/cmd?do=restart').then(()=>okMsg('#aMsg','Restarting - this page reconnects in about 15 s.'))};
 
-// ---------- history charts ----------
+
 function draw(cv,series){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=w*r;cv.height=h*r;const c=cv.getContext('2d');c.scale(r,r);c.clearRect(0,0,w,h);
  c.strokeStyle='#1E2026';c.lineWidth=1;for(let i=1;i<4;i++){const y=Math.round(h*i/4)+.5;c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
  series.forEach((s,k)=>{const d=s.d.filter(v=>v!=null&&!isNaN(v));if(d.length<2){if(k==0){c.fillStyle='#6C727D';c.font='13px sans-serif';c.fillText(s.empty||'Collecting data - one point every '+((H&&H.interval)||15)+' minutes',10,h/2)}return}
@@ -615,7 +615,7 @@ $$('#rng button').forEach(b=>b.onclick=()=>{hRange=+b.dataset.h;$$('#rng button'
 addEventListener('resize',charts);setInterval(loadHist,60000);
 
 
-// ---------- camera ----------
+
 let camOn=false,camT0=0,camN=0,camC=null;
 function camStatus(){return get('/api/cam').then(c=>{camC=c;const col=c.state=='ok'?'var(--ok)':c.state=='failed'?'var(--bad)':'var(--warn)';
  $('#camKv').innerHTML=kv([['State','<span style="color:'+col+'">'+esc(c.state)+'</span>'],['Detail',esc(c.detail)],['Frames since boot',c.frames],['Size',c.w+' x '+c.h],['Mirror / flip',(c.mirror?'on':'off')+' / '+(c.flip?'on':'off')]]);
@@ -633,7 +633,7 @@ $('#camRetry').onclick=()=>get('/api/cam?retry=1').then(()=>{$('#camMsg').style.
 $('#camMir').onclick=()=>get('/api/cam?mirror='+(camC&&camC.mirror?0:1)).then(camStatus);
 $('#camFlip').onclick=()=>get('/api/cam?flip='+(camC&&camC.flip?0:1)).then(camStatus);
 setInterval(()=>{if(document.querySelector('#camera.on'))camStatus()},3000);
-// ---------- start ----------
+
 get('/api/evinfo').then(j=>{EI=j;$('#gWarnTable').innerHTML=warnTable();renderWarn()}).catch(()=>{});
 get('/api/status').then(j=>{S=j;renderLive()}).catch(()=>{});
 loadInfo().then(()=>{renderLive();loadEvents()});loadHist();connectWS();

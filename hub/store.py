@@ -40,19 +40,19 @@ def parse_pressure_inhg(payload):
 
 def is_smoke_active(payload):
     """Determines qualitative smoke status accurately without substring false alarms."""
-    # 1. Explicit boolean flag
+
     alarm = payload.get("smoke_alarm")
     if alarm is True or str(alarm).lower() == "true":
         return True
 
-    # 2. Explicit string checks
+
     state = str(payload.get("smoke_state", "")).strip().upper()
     if state in ("CLEAR", "NO SMOKE", "NO SMOKE DETECTED", "WARMING UP", "CLEAR OF SMOKE", "", "NONE", "NORMAL"):
         return False
     if "SMOKE DETECTED" in state or state == "SMOKE":
         return True
 
-    # 3. Numeric check: 0 is clean air, > 0 is smoke event
+
     raw_smoke = payload.get("smoke")
     try:
         if raw_smoke is not None and float(raw_smoke) > 0:

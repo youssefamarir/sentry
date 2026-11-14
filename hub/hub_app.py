@@ -184,7 +184,7 @@ def forget_wifi(ssid):
         return False, str(e)
 
 
-# ============================================================ Virtual Keyboard
+
 class VirtualKeyboard(QFrame):
     closed = pyqtSignal()
     enter_pressed = pyqtSignal()
@@ -292,7 +292,7 @@ class VirtualKeyboard(QFrame):
                 self.build_keys()
 
 
-# ============================================================ Widgets
+
 class Gauge(QWidget):
     def __init__(self, label, unit, vmin, vmax, color_key, decimals=1, is_text=False):
         super().__init__()
@@ -415,7 +415,7 @@ def wordmark(small=False):
     return box
 
 
-# ============================================================ Overview
+
 class NodeRow(QFrame):
     clicked = pyqtSignal(str)
     edit = pyqtSignal(str)
@@ -599,7 +599,7 @@ class Overview(QWidget):
             row.refresh(d)
 
 
-# ============================================================ Detail
+
 class Detail(QWidget):
     back = pyqtSignal()
 
@@ -630,7 +630,7 @@ class Detail(QWidget):
         body = QVBoxLayout()
         body.setSpacing(10)
 
-        # 5 Gauges
+
         g = QHBoxLayout()
         g.setSpacing(5)
         self.g_temp  = Gauge("Temp", "\u00B0F", 32, 122, "C_TEMP", 1)
@@ -826,7 +826,7 @@ class Detail(QWidget):
         self.g_hum.set_value(h, alert=(h is not None and (h > 70 or h < 20)))
         self.g_pres.set_value(p, alert=(p is not None and (p < 29.50 or p > 30.50)))
 
-        # Clean Air vs Smoke State Handling
+
         if smoke_active:
             self.g_smoke.set_text("SMOKE", alert=True)
             self.g_aqi.set_text("POOR", alert=True)
@@ -909,7 +909,7 @@ class Detail(QWidget):
                 blk["spark"].set_points(data_map.get(metric, []))
 
 
-# ============================================================ Settings Page
+
 class Settings(QWidget):
     back = pyqtSignal()
     theme_changed = pyqtSignal()
@@ -1044,7 +1044,7 @@ class Settings(QWidget):
             subprocess.run(["sudo", "systemctl", "restart", "sentry-hub.service"])
 
 
-# ============================================================ Events
+
 class Events(QWidget):
     back = pyqtSignal()
 
@@ -1098,7 +1098,7 @@ class Events(QWidget):
         self.list.setText("".join(out))
 
 
-# ============================================================ Node Manager
+
 class NodeManager(QWidget):
     back = pyqtSignal()
 
@@ -1247,7 +1247,7 @@ class NodeManager(QWidget):
             st.setStyleSheet(f"color:{current_theme['ALERT']}; font-size:12px;")
 
 
-# ============================================================ Wi-Fi Manager
+
 class WifiPasswordDialog(QWidget):
     submitted = pyqtSignal(str, str)
     cancelled = pyqtSignal()
@@ -1467,7 +1467,7 @@ class WifiManager(QWidget):
         QTimer.singleShot(1500, self.refresh)
 
 
-# ============================================================ Shell & Home
+
 class WeatherIcon(QWidget):
     def __init__(self, size=54):
         super().__init__()
@@ -1700,7 +1700,7 @@ class RenameDialog(QWidget):
         self.saved.emit()
 
 
-# ============================================================ Main Hub Window
+
 class Hub(QWidget):
     def __init__(self):
         super().__init__()
@@ -1711,13 +1711,13 @@ class Hub(QWidget):
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(0)
 
-        # Header Bar Layout
+
         bar = QHBoxLayout()
         bar.setContentsMargins(16, 6, 12, 6)
         bar.addLayout(wordmark(small=True))
         bar.addSpacing(14)
 
-        # Dynamic Hub IP Badge
+
         self.hub_ip_badge = QLabel("IP: ---")
         self.hub_ip_badge.setObjectName("hub_ip_badge")
         self.hub_ip_badge.setStyleSheet(

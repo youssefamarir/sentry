@@ -1,4 +1,4 @@
-// SENTRY board support. See board_io.h.
+
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -20,15 +20,15 @@ static SemaphoreHandle_t s_mtx;
 static i2c_master_dev_handle_t s_tca, s_mcp;
 static bool s_mux_ok, s_mcp_ok;
 static uint8_t s_mux_addr = 0;
-static uint8_t s_mask = 0;          // mask we want enabled
-static uint8_t s_olat_a = 0x05;     // TP_RST=1, LCD_RST=1, everything else off
-static uint8_t s_olat_b = 0x01;     // CAM_PWDN=1 (camera off), MQ2 heater off
+static uint8_t s_mask = 0;
+static uint8_t s_olat_a = 0x05;
+static uint8_t s_olat_b = 0x01;
 static uint8_t s_gpio_b = 0xFF;
 static bool s_fan;
 
 #define I2C_TO_MS 50
 
-// MCP23017 registers (BANK=0)
+
 #define MCP_IODIRA 0x00
 #define MCP_IODIRB 0x01
 #define MCP_GPPUA  0x0C
@@ -38,7 +38,7 @@ static bool s_fan;
 #define MCP_OLATA  0x14
 #define MCP_OLATB  0x15
 
-// ================= bus + lock =================
+
 void board_i2c_lock(void)   { if (s_mtx) xSemaphoreTakeRecursive(s_mtx, portMAX_DELAY); }
 void board_i2c_unlock(void) { if (s_mtx) xSemaphoreGiveRecursive(s_mtx); }
 i2c_master_bus_handle_t board_root_bus(void) { return s_bus; }
@@ -63,8 +63,8 @@ esp_err_t board_mux_set_mask(uint8_t mask)
     return e;
 }
 
-// Camera SCCB lives on mux ch2. It is only switched on for the moment the camera is being talked to,
-// so a fault on that channel can never take the MCP23017 / BME688 (and with them the board) down.
+
+
 bool board_cam_i2c(bool open)
 {
     if (!s_mux_ok) return false;
@@ -72,7 +72,7 @@ bool board_cam_i2c(bool open)
     bool ok = true;
     if (open) {
         tca_write(s_mask | (1 << TCA_CH_CAM));
-        uint8_t reg = MCP_IODIRB, v = 0;               // is the rest of the bus still alive with ch2 open?
+        uint8_t reg = MCP_IODIRB, v = 0;
         if (s_mcp && (i2c_master_transmit_receive(s_mcp, &reg, 1, &v, 1, I2C_TO_MS) != ESP_OK || v != 0xFC)) {
             ok = false;
             ESP_LOGE(TAG, "opening mux ch2 (camera) breaks the I2C bus - closing it again");
@@ -94,7 +94,7 @@ void board_i2c_recover(void)
     board_i2c_unlock();
 }
 
-// Verify a TCA9548A by writing two patterns and reading them back.
+
 static bool tca_verify(uint8_t addr)
 {
     i2c_device_config_t dc = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = addr, .scl_speed_hz = I2C_ROOT_HZ };
@@ -123,12 +123,12 @@ esp_err_t board_i2c_init(void)
     };
     esp_err_t e = i2c_new_master_bus(&bc, &s_bus);
     if (e != ESP_OK) { ESP_LOGE(TAG, "root I2C init failed: %s", esp_err_to_name(e)); return e; }
-    i2c_master_bus_reset(s_bus);       // clocks out a slave left mid-transfer by an MCU reset
+    i2c_master_bus_reset(s_bus);
     ESP_LOGI(TAG, "root I2C port%d SDA=%d SCL=%d @%d Hz", I2C_ROOT_PORT, I2C_ROOT_SDA, I2C_ROOT_SCL, I2C_ROOT_HZ);
 
     board_i2c_lock();
-    // Mux at 0x70..0x75 first: 0x76/0x77 are also BME addresses.
-    // Up to 3 tries with a bus reset in between: a device left mid-transfer by a restart can hold SDA.
+
+
     for (int tries = 0; tries < 3 && !s_mux_ok; tries++) {
         if (tries) { ESP_LOGW(TAG, "mux not found - resetting the bus and trying again"); vTaskDelay(pdMS_TO_TICKS(50)); i2c_master_bus_reset(s_bus); }
         for (uint8_t a = TCA_ADDR_MIN; a <= TCA_ADDR_MAX && !s_mux_ok; a++) {
@@ -148,14 +148,14 @@ esp_err_t board_i2c_init(void)
     return s_mux_ok ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
 
-// ================= MCP23017 =================
+
 static esp_err_t mcp_wr(uint8_t reg, uint8_t v)
 {
     if (!s_mcp) return ESP_ERR_INVALID_STATE;
     uint8_t b[2] = { reg, v };
     board_i2c_lock();
     esp_err_t e = i2c_master_transmit(s_mcp, b, 2, I2C_TO_MS);
-    if (e != ESP_OK) {                 // mux may have lost its mask - restore and retry once
+    if (e != ESP_OK) {
         i2c_master_bus_reset(s_bus);
         tca_write(s_mask);
         e = i2c_master_transmit(s_mcp, b, 2, I2C_TO_MS);
@@ -185,11 +185,11 @@ esp_err_t board_mcp_init(void)
         if (i2c_master_bus_add_device(s_bus, &dc, &s_mcp) != ESP_OK) return ESP_FAIL;
     }
     esp_err_t e = ESP_OK;
-    e |= mcp_wr(MCP_OLATA, s_olat_a);   // latch values first so outputs come up in a safe state
+    e |= mcp_wr(MCP_OLATA, s_olat_a);
     e |= mcp_wr(MCP_OLATB, s_olat_b);
-    e |= mcp_wr(MCP_IODIRA, 0x00);      // all port A outputs
-    e |= mcp_wr(MCP_IODIRB, 0xFC);      // GPB0, GPB1 outputs; GPB2..7 inputs
-    e |= mcp_wr(MCP_GPPUB, 0xFC);       // pull-ups on inputs
+    e |= mcp_wr(MCP_IODIRA, 0x00);
+    e |= mcp_wr(MCP_IODIRB, 0xFC);
+    e |= mcp_wr(MCP_GPPUB, 0xFC);
     uint8_t ra = 0xFF, rb = 0x00;
     e |= mcp_rd(MCP_IODIRA, &ra);
     e |= mcp_rd(MCP_IODIRB, &rb);
@@ -244,7 +244,7 @@ void board_leds(bool poe, bool usb, bool bat)
     board_i2c_unlock();
 }
 
-// ================= BME688 discovery =================
+
 static bool bme_check(uint8_t addr)
 {
     if (s_mux_ok && addr == s_mux_addr) return false;
@@ -269,7 +269,7 @@ bool board_bme_locate(uint8_t *addr, int *channel, char *diag, size_t diag_len)
     bool found = false;
 
     board_i2c_lock();
-    // order: ch1 (designed), other channels, then root/mux-off
+
     int order[9] = { TCA_CH_BME, 0, 2, 3, 4, 5, 6, 7, -1 };
     int n = s_mux_ok ? 9 : 1;
     if (!s_mux_ok) order[0] = -1;
@@ -308,7 +308,7 @@ bool board_bme_locate(uint8_t *addr, int *channel, char *diag, size_t diag_len)
     return found;
 }
 
-// ================= scan =================
+
 void board_scan(char *out, size_t len)
 {
     size_t o = 0;
@@ -342,7 +342,7 @@ void board_status_text(char *out, size_t len)
     else snprintf(out, len, "Mux FAIL  MCP %s", s_mcp_ok ? "OK" : "FAIL");
 }
 
-// ================= ADC =================
+
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
 static adc_channel_t s_ch_bat, s_ch_mq2;
@@ -385,7 +385,7 @@ static int adc_mv(adc_channel_t ch)
 int board_bat_mv(void) { int v = adc_mv(s_ch_bat); return v < 0 ? -1 : (int)(v * BAT_DIV_RATIO); }
 int board_mq2_mv(void) { int v = adc_mv(s_ch_mq2); return v < 0 ? -1 : (int)(v * MQ2_DIV_RATIO); }
 
-// ================= io task: buzzer patterns + power LEDs =================
+
 typedef struct { int count, on_ms, off_ms; const uint16_t *seq; int n; } beep_t;
 static QueueHandle_t s_beepq;
 
@@ -417,7 +417,7 @@ static void buzzer_on_for(int ms)
     vTaskDelay(pdMS_TO_TICKS(ms));
     board_mcp_set_a(MCP_A_BUZZER, 0);
 #else
-    // passive transducer: toggle the gate as fast as I2C allows (~1 kHz)
+
     int64_t end = esp_timer_get_time() + (int64_t)ms * 1000;
     bool lvl = false;
     while (esp_timer_get_time() < end) { lvl = !lvl; board_mcp_set_a(MCP_A_BUZZER, lvl); esp_rom_delay_us(150); }

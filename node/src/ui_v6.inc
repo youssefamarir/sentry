@@ -1,5 +1,5 @@
-// ================= UI (480x320, v6) =================
-// Included from main.c. Layout: a top bar and page dots live on lv_layer_top; pages are tiles.
+
+
 static const char *temp_status(float c);
 static const char *hum_status(float h);
 static const char *pres_status(float hpa);
@@ -37,7 +37,7 @@ static const char *PAGE_NAME[NPAGES] = { "Home", "Warnings", "Temperature", "Hum
 #define UI_BIG_ALLOC(n) malloc(n)
 #endif
 
-// ---------- small helpers ----------
+
 static lv_style_t st_card, st_btn, st_btn_pr;
 static void styles_init(void)
 {
@@ -105,7 +105,7 @@ static lv_obj_t *new_tile(lv_obj_t *tv, int col, lv_dir_t dir)
     lv_obj_clear_flag(t, LV_OBJ_FLAG_SCROLLABLE);
     return t;
 }
-// key/value row inside a card: key on the left, value right-aligned
+
 static lv_obj_t *kv(lv_obj_t *c, int y, const char *key)
 {
     lv_obj_t *k = lbl(c, &lv_font_montserrat_14, COL_MUTED, key);
@@ -119,7 +119,7 @@ static lv_obj_t *kv(lv_obj_t *c, int y, const char *key)
     return v;
 }
 static void kv_set(lv_obj_t *v, const char *txt, uint32_t col) { set_text(v, txt); set_col(v, col); }
-// coloured status pill
+
 static lv_obj_t *pill(lv_obj_t *p, int w)
 {
     lv_obj_t *o = lv_obj_create(p);
@@ -168,7 +168,7 @@ static lv_obj_t *dot(lv_obj_t *p, int d)
     return o;
 }
 
-// ---------- top bar + page dots ----------
+
 static lv_obj_t *tb_page, *tb_wifi, *tb_lan, *tb_hub, *tb_bell, *tb_clock, *tb_warn, *pdots[NPAGES];
 static void ui_goto(int p);
 static void goto_warn_cb(lv_event_t *e) { (void)e; ui_goto(P_WARN); }
@@ -210,7 +210,7 @@ static void topbar_create(void)
     lv_obj_align(tb_lan, LV_ALIGN_RIGHT_MID, -150, 0);
     tb_wifi = lbl(tb, &lv_font_montserrat_16, COL_MUTED, LV_SYMBOL_WIFI);
     lv_obj_align(tb_wifi, LV_ALIGN_RIGHT_MID, -192, 0);
-    tb_warn = lbl(tb, &lv_font_montserrat_16, COL_WARN, "");             // active issues: tap to open Warnings
+    tb_warn = lbl(tb, &lv_font_montserrat_16, COL_WARN, "");
     lv_obj_align(tb_warn, LV_ALIGN_RIGHT_MID, -224, 0);
     lv_obj_add_flag(tb_warn, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(tb_warn, 10);
@@ -253,19 +253,19 @@ static void topbar_update(void)
     set_col(tb_bell, cfg.buzzer_on ? COL_TEXT : COL_BAD);
 }
 
-// ---------- HOME: clock, weather, alert banner, six tappable cards ----------
+
 typedef struct { lv_obj_t *c, *val, *sub; } hcard_t;
 static hcard_t hc[6];
 static lv_obj_t *home_date, *home_alert;
-// Page change = gold-edged wipe. The old page is captured once (lv_snapshot, PSRAM) and then
-// uncovered strip by strip, so every frame only redraws a narrow band of non-moving pixels:
-// no tearing and ~60 fps on the SPI panel (a sliding page redraws all 480x320 every frame).
+
+
+
 static int cur_page = P_HOME;
 static lv_img_dsc_t wipe_snap;
 static uint8_t *wipe_buf = NULL;
 static uint32_t wipe_buf_sz = 0;
 static lv_obj_t *wipe_ov = NULL;
-static int wipe_dir = 1, wipe_x = 0;          // old page still shown on [0,wipe_x) (dir +1) or [wipe_x,W) (dir -1)
+static int wipe_dir = 1, wipe_x = 0;
 #define WIPE_MS   260
 #define WIPE_EDGE 3
 static void wipe_event_cb(lv_event_t *e)
@@ -296,7 +296,7 @@ static void wipe_anim_cb(void *o, int32_t v)
     int nx = wipe_dir > 0 ? H_RES - v : v;
     lv_area_t ar = { LV_MIN(nx, wipe_x) - WIPE_EDGE - 1, 0, LV_MAX(nx, wipe_x) + WIPE_EDGE + 1, V_RES - 1 };
     wipe_x = nx;
-    lv_obj_invalidate_area((lv_obj_t *)o, &ar);        // only the band that changed is redrawn
+    lv_obj_invalidate_area((lv_obj_t *)o, &ar);
 }
 static void wipe_done_cb(lv_anim_t *a) { lv_obj_del((lv_obj_t *)a->var); wipe_ov = NULL; }
 static void wipe_stop(void)
@@ -315,7 +315,7 @@ static void ui_goto_dir(int p, int dir)
     if (anim) {
         lv_img_cache_invalidate_src(&wipe_snap);
         wipe_dir = dir; wipe_x = dir > 0 ? H_RES : 0;
-        wipe_ov = lv_obj_create(lv_scr_act());          // on top of the pages, below the top bar
+        wipe_ov = lv_obj_create(lv_scr_act());
         lv_obj_remove_style_all(wipe_ov);
         lv_obj_set_size(wipe_ov, H_RES, V_RES);
         lv_obj_clear_flag(wipe_ov, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
@@ -323,7 +323,7 @@ static void ui_goto_dir(int p, int dir)
     }
     cur_page = p;
     lv_obj_set_tile_id(g_tv, p, 0, LV_ANIM_OFF);
-    if (anim) lv_disp_get_default()->inv_p = 0;      // panel already shows the old page == snapshot: skip the full redraw
+    if (anim) lv_disp_get_default()->inv_p = 0;
     topbar_page(p);
     if (!anim) return;
     lv_anim_t a; lv_anim_init(&a);
@@ -339,16 +339,16 @@ static void ui_goto(int p) { ui_goto_dir(p, p > cur_page ? 1 : -1); }
 static void wipe_init(void)
 {
     wipe_buf_sz = lv_snapshot_buf_size_needed(lv_scr_act(), LV_IMG_CF_TRUE_COLOR);
-    wipe_buf = UI_BIG_ALLOC(wipe_buf_sz);            // NULL -> plain instant page changes
+    wipe_buf = UI_BIG_ALLOC(wipe_buf_sz);
 }
 static void goto_page_cb(lv_event_t *e) { ui_goto((int)(intptr_t)lv_event_get_user_data(e)); }
-// short horizontal flick (detected in touch_cb): dir +1 = next page, -1 = previous
+
 static bool ui_modal_open(void);
 static void ui_swipe(int dir)
 {
     if (ui_modal_open()) return;
     lv_indev_t *in = lv_indev_get_next(NULL);
-    if (in) lv_indev_wait_release(in);       // the finger started on a button: don't also click it
+    if (in) lv_indev_wait_release(in);
     ui_goto_dir(cur_page + dir, dir);
 }
 static void home_page(lv_obj_t *tv)
@@ -401,7 +401,7 @@ static void home_page(lv_obj_t *tv)
     }
 }
 
-// ---------- sensor pages: arc + trend chart + stats ----------
+
 #define CHART_PTS 60
 typedef struct {
     lv_obj_t *arc, *glow, *val, *unit, *pill, *chart, *mn, *av, *mx, *extra, *trend, *title, *capk[3];
@@ -410,13 +410,13 @@ typedef struct {
     uint32_t color; int dec;
     float buf[CHART_PTS]; int n, head; int64_t last_push;
 } page_t;
-static page_t pg[5];   // temp, humidity, pressure, air quality, smoke
+static page_t pg[5];
 static void gauge_page(lv_obj_t *tv, int col, const char *title, const char *unit,
                        float vmin, float vmax, float scale, int dec, uint32_t color, page_t *P)
 {
     lv_obj_t *t = new_tile(tv, col, LV_DIR_LEFT | LV_DIR_RIGHT);
     P->vmin = vmin; P->vmax = vmax; P->scale = scale; P->dec = dec; P->color = color;
-    // arc with a soft glow underneath (a wider, faint arc is far cheaper than a shadow)
+
     for (int g = 0; g < 2; g++) {
         lv_obj_t *a = lv_arc_create(t);
         lv_obj_set_size(a, 226, 226);
@@ -497,7 +497,7 @@ static void set_arc_animated(page_t *P, int target)
         lv_anim_start(&a);
     }
 }
-// feed the 10-minute chart: one point every 10 s
+
 static void page_push(page_t *P, float v)
 {
     int64_t now = esp_timer_get_time() / 1000;
@@ -547,7 +547,7 @@ static void update_gauge(page_t *P, float value, const char *status, uint32_t st
     pill_set(P->pill, status, alert ? COL_BAD : status_col);
     page_push(P, value);
 }
-// Qualitative gauge: a word instead of a number, arc full (red) when bad, empty when fine.
+
 static void gauge_word(page_t *P, const char *word, const char *sub, const char *status, bool bad, bool push)
 {
     set_text(P->val, word);
@@ -572,7 +572,7 @@ static void gauge_fault(page_t *P, const char *msg, const char *detail, uint32_t
     set_col(P->extra, col);
 }
 
-// ---------- ETHERNET ----------
+
 static lv_obj_t *eth_dot, *eth_state_lbl, *eth_kv[9];
 static void eth_page(lv_obj_t *tv)
 {
@@ -614,7 +614,7 @@ static void update_eth(void)
     set_text(eth_kv[7], net_dns); set_text(eth_kv[8], net_mac);
 }
 
-// ---------- SWITCH (LLDP / CDP / FDP) ----------
+
 static lv_obj_t *sw_pill, *sw_kv[6], *sw_hint;
 static void switch_page(lv_obj_t *tv)
 {
@@ -642,7 +642,7 @@ static void update_switch(void)
                                            : "Plug the RJ45 into a managed switch port to identify it"));
 }
 
-// ---------- WI-FI page + network picker ----------
+
 static lv_obj_t *wf_ssid, *wf_bar, *wf_sig, *wf_status;
 static lv_obj_t *wm = NULL, *wm_list, *wm_title, *wm_ta, *wm_kb, *wm_msg, *wm_spin;
 static char wm_sel_ssid[33];
@@ -680,7 +680,7 @@ static void wm_net_cb(lv_event_t *e)
     lv_obj_t *b = lv_event_get_target(e);
     bool open = (bool)(intptr_t)lv_event_get_user_data(e);
     const char *txt = lv_list_get_btn_text(wm_list, b);
-    // button text is "SSID  (-55 dBm)": cut at the double space
+
     const char *cut = strstr(txt, "  ");
     int n = cut ? (int)(cut - txt) : (int)strlen(txt);
     if (n > 32) n = 32;
@@ -713,7 +713,7 @@ static void wm_net_cb(lv_event_t *e)
 EXT_RAM_BSS_ATTR static wifi_ap_record_t scan_recs[SCAN_MAX];
 static int scan_n = 0;
 static uint32_t scan_gen = 0, wm_gen = 0;
-static void scan_collect(void)                        // runs once per finished scan
+static void scan_collect(void)
 {
     uint16_t n = SCAN_MAX;
     if (esp_wifi_scan_get_ap_records(&n, scan_recs) != ESP_OK) n = 0;
@@ -730,7 +730,7 @@ static void wm_fill_list(void)
     lv_label_set_text(wm_title, n ? "Choose a Wi-Fi network (2.4 GHz)" : "No networks found - tap Rescan");
     for (int i = 0; i < n; i++) {
         if (!recs[i].ssid[0]) continue;
-        bool dup = false;                                      // one entry per SSID (strongest first)
+        bool dup = false;
         for (int j = 0; j < i; j++) if (strcmp((char *)recs[j].ssid, (char *)recs[i].ssid) == 0) dup = true;
         if (dup) continue;
         bool open = recs[i].authmode == WIFI_AUTH_OPEN;
@@ -781,7 +781,7 @@ static void wifi_picker_open(lv_event_t *e)
 static void tools_poll(void);
 static void update_warn(void);
 static void update_email(void);
-// called from the LVGL loop
+
 static void wifi_picker_poll(void)
 {
     if (wifi_scan_done) { wifi_scan_done = false; scan_collect(); }
@@ -882,7 +882,7 @@ static void update_wifi(void)
     else set_text(wf_right[3], "off");
 }
 
-// ---------- HUB page ----------
+
 static lv_obj_t *hub_state, *hub_dot, *hub_kv[7], *hub_find_btn, *hub_find_lbl, *hub_res;
 static lv_obj_t *hm = NULL, *hm_ta;
 static void hub_set_addr(const char *a)
@@ -971,7 +971,7 @@ static void update_hub(void)
         snprintf(b, sizeof(b), "%lds ago", ago < 0 ? 0 : ago);
     } else strcpy(b, "--");
     set_text(hub_kv[3], b);
-    // latency: last / average of the last 60 (ms); colour by how quick it is
+
     if (lat_hub.n) {
         uint32_t a = lat_avg(&lat_hub);
         snprintf(b, sizeof(b), "%lu ms  (avg %lu)", (unsigned long)lat_hub.last, (unsigned long)a);
@@ -1001,7 +1001,7 @@ static void update_hub(void)
     }
 }
 
-// ---------- SETTINGS ----------
+
 enum { SB_BUZZ = 0, SB_BRIGHT, SB_UNITS, SB_SMOKE, SB_FAN, SB_SLEEP, SB_COLORS, SB_ROTATE, SB_CAL, SB_COUNT };
 static lv_obj_t *set_lbl[SB_COUNT], *toffs_lbl, *hoffs_lbl, *poffs_lbl, *iaqoffs_lbl;
 static const uint8_t SLEEP_OPTS[4] = { 0, 1, 5, 15 };
@@ -1068,8 +1068,8 @@ static void set_btn_cb(lv_event_t *e)
     settings_save();
     settings_ui_sync();
 }
-// +/- rows: user data = (which << 8) | (delta & 0xFF)
-// which 0 = temp (0.1 F), 1 = humidity (1 %), 2 = pressure (0.01 inHg), 3 = IAQ (5 points)
+
+
 static void offs_cb(lv_event_t *e)
 {
     int ud = (int)(intptr_t)lv_event_get_user_data(e);
@@ -1100,11 +1100,11 @@ static lv_obj_t *offs_row(lv_obj_t *list, int which, lv_obj_t **lblp)
 }
 static void restart_cb(lv_event_t *e) { (void)e; esp_restart(); }
 static void bsec_state_clear(void);
-static void relearn_cb(lv_event_t *e) { (void)e; bsec_state_clear(); esp_restart(); }   // forget the air baseline
+static void relearn_cb(lv_event_t *e) { (void)e; bsec_state_clear(); esp_restart(); }
 static void buzz_test_cb(lv_event_t *e) { (void)e; PLAY(TUNE_BOOT, true); }
 static void tool_sensors(void);
 static void cal_tool_cb(lv_event_t *e) { (void)e; tool_sensors(); }
-// shared 2-column button grid for the Settings and Calibration pages (sized to fit without scrolling)
+
 static lv_obj_t *settings_grid(lv_obj_t *t)
 {
     lv_obj_t *list = lv_obj_create(t);
@@ -1116,10 +1116,10 @@ static lv_obj_t *settings_grid(lv_obj_t *t)
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_style_pad_column(list, 8, 0);
     lv_obj_set_style_pad_ver(list, 4, 0);
-    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLLABLE);       // everything fits; no scrolling fights the page swipe
+    lv_obj_clear_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     return list;
 }
-// Page 1: device settings (12 buttons = 6 rows)
+
 static void settings_page(lv_obj_t *tv)
 {
     lv_obj_t *t = new_tile(tv, P_SET, LV_DIR_LEFT | LV_DIR_RIGHT);
@@ -1137,7 +1137,7 @@ static void settings_page(lv_obj_t *tv)
     lv_obj_set_style_border_color(r, lv_color_hex(COL_BAD), 0);
     settings_ui_sync();
 }
-// Page 2 (swipe right of Settings): sensor calibration
+
 static void calibration_page(lv_obj_t *tv)
 {
     lv_obj_t *t = new_tile(tv, P_CAL, LV_DIR_LEFT | LV_DIR_RIGHT);
@@ -1159,7 +1159,7 @@ static void calibration_page(lv_obj_t *tv)
     settings_ui_sync();
 }
 
-// ---------- SYSTEM ----------
+
 static lv_obj_t *sys_kv[14];
 static void buzz_btn_cb(lv_event_t *e) { (void)e; board_beep_force(2, 150, 120); }
 static void system_page(lv_obj_t *tv)
@@ -1201,7 +1201,7 @@ static void update_system(void)
     kv_set(sys_kv[12], es, eth_state == ETH_UP ? COL_OK : COL_MUTED);
 }
 
-// ---------- weather icon ----------
+
 static void draw_wx_icon(const char *cond)
 {
     if (!wx_icon) return;
@@ -1261,9 +1261,9 @@ static void tv_changed_cb(lv_event_t *e)
     for (int i = 0; i < NPAGES; i++) if (lv_obj_get_child(tv, i) == act) { topbar_page(i); break; }
 }
 
-// ---------- TOOLS page: a grid of utilities (empty slots are placeholders for later) ----------
-static lv_obj_t *tm = NULL, *tm_body, *tm_title, *tm_info;   // the open tool (full-screen modal)
-static int tm_kind = 0;                                       // 1 wifi scan, 2 i2c, 3 touch, 4 screen, 5 sensor cal, 6 network test, 7 event detail, 8 e-mail setup, 9 camera, 10 face id
+
+static lv_obj_t *tm = NULL, *tm_body, *tm_title, *tm_info;
+static int tm_kind = 0;
 static uint32_t tm_gen = 0;
 static void cam_tool_stop(void);
 static void fid_stop(void);
@@ -1296,7 +1296,7 @@ static lv_obj_t *tool_modal(const char *title, int kind)
     lv_obj_set_style_radius(tm_body, 12, 0);
     return tm_body;
 }
-// ---------- Camera test: live 320x240 view on the screen ----------
+
 static lv_obj_t *cam_img, *cam_info, *cam_mir_lbl, *cam_flip_lbl, *cam_msg;
 static lv_img_dsc_t cam_dsc;
 static lv_timer_t *cam_tmr;
@@ -1316,7 +1316,7 @@ static void cam_tick(lv_timer_t *t)
     cam_state_t st = camera_state();
     if (st == CAM_OK) {
         uint32_t s = camera_preview_seq();
-        if (cam_img && !lv_img_get_src(cam_img) && camera_preview_buf()) {   // buffer appeared after the tool opened
+        if (cam_img && !lv_img_get_src(cam_img) && camera_preview_buf()) {
             cam_dsc.data = camera_preview_buf();
             lv_img_set_src(cam_img, &cam_dsc);
         }
@@ -1324,13 +1324,13 @@ static void cam_tick(lv_timer_t *t)
         lv_obj_add_flag(cam_msg, LV_OBJ_FLAG_HIDDEN);
         snprintf(b, sizeof(b), LV_SYMBOL_OK " Camera OK\n\n%s\n\n%.1f fps\n%lu frames", camera_detail(), camera_fps(), (unsigned long)camera_frames());
         set_text(cam_info, b); set_col(cam_info, COL_OK);
-    } else {                                        // the reason goes in the big picture area
+    } else {
         set_text(cam_info, st == CAM_FAILED ? LV_SYMBOL_WARNING " Camera failed\n\nPress Retry after\nchecking the board." : "Starting...");
         set_col(cam_info, st == CAM_FAILED ? COL_BAD : COL_WARN);
         lv_obj_clear_flag(cam_msg, LV_OBJ_FLAG_HIDDEN);
         set_text(cam_msg, camera_detail()); set_col(cam_msg, st == CAM_FAILED ? COL_BAD : COL_WARN);
     }
-    lv_disp_trig_activity(NULL);                     // no screen sleep while looking at the camera
+    lv_disp_trig_activity(NULL);
 }
 static void cam_tool_stop(void)
 {
@@ -1341,13 +1341,13 @@ static void cam_tool_stop(void)
 static void tool_camera(void)
 {
     lv_obj_t *body = tool_modal("Camera test", 9);
-    camera_start_async();                            // starts the camera AND allocates the preview buffer
+    camera_start_async();
     memset(&cam_dsc, 0, sizeof(cam_dsc));
     cam_dsc.header.cf = LV_IMG_CF_TRUE_COLOR;
     cam_dsc.header.w = CAM_W; cam_dsc.header.h = CAM_H;
     cam_dsc.data_size = CAM_W * CAM_H * 2;
     cam_dsc.data = camera_preview_buf();
-    lv_obj_t *frame = lv_obj_create(body);           // black box behind the picture
+    lv_obj_t *frame = lv_obj_create(body);
     lv_obj_remove_style_all(frame);
     lv_obj_set_size(frame, CAM_W, CAM_H);
     lv_obj_set_pos(frame, 6, 14);
@@ -1355,7 +1355,7 @@ static void tool_camera(void)
     lv_obj_set_style_bg_opa(frame, LV_OPA_COVER, 0);
     cam_img = lv_img_create(body);
     lv_obj_set_pos(cam_img, 6, 14);
-    lv_obj_add_flag(cam_img, LV_OBJ_FLAG_HIDDEN);    // until the first frame arrives
+    lv_obj_add_flag(cam_img, LV_OBJ_FLAG_HIDDEN);
     if (cam_dsc.data) lv_img_set_src(cam_img, &cam_dsc);
     cam_msg = lbl(body, &lv_font_montserrat_14, COL_WARN, "");
     lv_obj_set_pos(cam_msg, 16, 24);
@@ -1376,7 +1376,7 @@ static void tool_camera(void)
     cam_btns_sync();
     cam_seen = camera_preview_seq();
     camera_preview(true);
-    cam_tmr = lv_timer_create(cam_tick, 66, NULL);  // ~15 checks a second
+    cam_tmr = lv_timer_create(cam_tick, 66, NULL);
     cam_tick(NULL);
 }
 static void tool_rescan_cb(lv_event_t *e) { (void)e; set_text(tm_title, "Wi-Fi scan - scanning..."); wifi_scan_start(); }
@@ -1445,7 +1445,7 @@ static void tool_touch(void)
     tool_modal("Touch test", 3);
     lv_obj_add_flag(tm_body, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(tm, tool_touch_cb, LV_EVENT_PRESSING, NULL);
-    for (int i = 0; i < 4; i++) {                       // targets at the corners and centre-ish
+    for (int i = 0; i < 4; i++) {
         static const int T[4][2] = { { 30, 60 }, { 450, 60 }, { 30, 290 }, { 450, 290 } };
         lv_obj_t *c = lv_obj_create(tm); lv_obj_remove_style_all(c);
         lv_obj_set_size(c, 18, 18); lv_obj_set_pos(c, T[i][0] - 9, T[i][1] - 9);
@@ -1465,8 +1465,8 @@ static void tool_touch(void)
     lv_obj_t *r = btn(tm, 150, 32, LV_SYMBOL_EDIT " Recalibrate", tool_recal_cb, NULL);
     lv_obj_align(r, LV_ALIGN_TOP_RIGHT, -52, 4);
 }
-// Sensor calibration: dial in what the reference thermometer/hygrometer shows, then Save.
-static float sc_ref_t = 0, sc_ref_h = 0;               // reference, display units (F or C) and %RH
+
+static float sc_ref_t = 0, sc_ref_h = 0;
 static lv_obj_t *sc_ref_lbl[2], *sc_now_lbl[2], *sc_off_lbl;
 static float c_to_unit(float c) { return cfg.units_c ? c : C2F(c); }
 static void sc_update(void)
@@ -1497,7 +1497,7 @@ static void sc_save_cb(lv_event_t *e)
     int tx10 = (int)lroundf(toff_f * 10.0f);
     cfg.toffs_x10 = (int16_t)(tx10 < -150 ? -150 : (tx10 > 150 ? 150 : tx10));
     float tc2 = s_temp_raw + temp_offset_f() * 5.0f / 9.0f;
-    float rh_dp = s_hum_raw * sat_vp(s_temp_raw) / sat_vp(tc2);   // humidity after the temperature fix
+    float rh_dp = s_hum_raw * sat_vp(s_temp_raw) / sat_vp(tc2);
     int ho = (int)lroundf(sc_ref_h - rh_dp);
     cfg.hoffs = (int8_t)(ho < -20 ? -20 : (ho > 20 ? 20 : ho));
     settings_save();
@@ -1549,7 +1549,7 @@ static void tool_sensors(void)
     lv_obj_set_pos(rs, 220, 218);
     sc_update();
 }
-// Network tests (DHCP / DNS / Ping / Internet) run in a background task; the report streams in.
+
 static int nt_which = 0;
 static uint32_t nt_seen = 0;
 static const char *NT_TITLE[5] = { "", "DHCP test", "DNS test", "Ping test", "Internet check" };
@@ -1577,7 +1577,7 @@ static void nt_poll(void)
     nt_copy(b, sizeof(b));
     if (!b[0]) return;
     set_text(tm_info, b);
-    // tint the report when anything failed
+
     lv_obj_set_style_text_color(tm_info, lv_color_hex(strstr(b, "FAIL") ? 0xFFB0B0 : COL_TEXT), 0);
 }
 static const uint32_t SCR_COLS[] = { 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF, 0x808080, 0x000000 };
@@ -1633,7 +1633,7 @@ static void tools_poll(void)
 static void tools_page(lv_obj_t *tv)
 {
     lv_obj_t *t = new_tile(tv, P_TOOLS, LV_DIR_LEFT | LV_DIR_RIGHT);
-    // id = tool_open_cb case; network tools first, then hardware. 4 columns x 3 rows.
+
     static const struct { int id; const char *icon, *name, *sub; uint32_t col; } T[11] = {
         { 1, LV_SYMBOL_WIFI,     "Wi-Fi scan", "Nearby networks",   ACC_HUM },
         { 6, LV_SYMBOL_LOOP,     "DHCP",       "Lease + renewal",   ACC_NET },
@@ -1664,7 +1664,7 @@ static void tools_page(lv_obj_t *tv)
     }
 }
 
-// ---------- WARNINGS page: active issues, history, preventive maintenance ----------
+
 static uint32_t sev_col(int sev) { return sev >= SEV_CRIT ? COL_BAD : (sev == SEV_WARN ? COL_WARN : ACC_HUM); }
 static const char *sev_icon(int sev) { return sev >= SEV_CRIT ? LV_SYMBOL_WARNING : (sev == SEV_WARN ? LV_SYMBOL_BELL : LV_SYMBOL_EYE_OPEN); }
 static lv_obj_t *wn_tab[3], *wn_body;
@@ -1687,7 +1687,7 @@ static lv_obj_t *wn_text(lv_obj_t *p, const lv_font_t *f, uint32_t col, const ch
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     return l;
 }
-// one row: severity bar, title, when / value, status on the right
+
 static void wn_row(int slot, bool show_status)
 {
     ev_t *e = ev_slot(slot);
@@ -1740,7 +1740,7 @@ static void wn_empty(const char *icon, uint32_t col, const char *big, const char
     lv_obj_set_style_text_align(s2, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s2, LV_ALIGN_TOP_MID, 0, 98);
 }
-// maintenance card: title line + labelled paragraphs
+
 static void wn_maint_card(const char *head, uint32_t col, const char *k1, const char *v1, const char *k2, const char *v2, const char *k3, const char *v3)
 {
     lv_obj_t *c = lv_obj_create(wn_body);
@@ -1774,7 +1774,7 @@ static void wn_build(void)
     }
     char b[200];
     snprintf(b, sizeof(b), "Active  %d", ev_active_count(SEV_INFO)); set_text(lv_obj_get_child(wn_tab[0], 0), b);
-    if (wn_cur == 0) {                                          // ACTIVE
+    if (wn_cur == 0) {
         int n = 0;
         for (int i = 1; i < EV_COUNT; i++) if (ev_act[i].on && ev_slot(ev_act[i].slot)) { wn_row(ev_act[i].slot, true); n++; }
         if (!n) {
@@ -1786,10 +1786,10 @@ static void wn_build(void)
             } else snprintf(b, sizeof(b), "Nothing logged yet. Temperature, humidity, air, smoke, sensors, Wi-Fi and hub are being watched.");
             wn_empty(LV_SYMBOL_OK, COL_OK, "No active issues", b);
         }
-    } else if (wn_cur == 1) {                                   // HISTORY
+    } else if (wn_cur == 1) {
         for (int k = 0; k < ev_n; k++) wn_row((ev_head - 1 - k + EV_LOG_N) % EV_LOG_N, true);
         if (!ev_n) wn_empty(LV_SYMBOL_LIST, COL_MUTED, "History is empty", "Every issue is logged here with the time it started and cleared.");
-    } else {                                                    // MAINTENANCE
+    } else {
         maint_t m[EV_COUNT];
         int n = maint_list(m, EV_COUNT);
         for (int i = 0; i < n; i++) {
@@ -1805,7 +1805,7 @@ static void wn_build(void)
             wn_maint_card(head, m[i].urgency == 2 ? COL_BAD : COL_WARN, "Seen:", seen, "Check:", I->check, "Fix:", I->fix);
         }
         if (!n) wn_maint_card(LV_SYMBOL_OK "  No recurring problems", COL_OK, "Rule:", "a problem that repeats 3+ times in a week (or 2+ in a day) shows up here with what to check and how to fix it.", NULL, NULL, NULL, NULL);
-        // routine checks
+
         char cal[120], net[120], up[120], mail[120];
         if (cal_ts && clock_ok()) {
             int days = (int)((time(NULL) - cal_ts) / 86400);
@@ -1834,7 +1834,7 @@ static void warn_page(lv_obj_t *tv)
         lv_obj_set_pos(wn_tab[i], x, 36);
         x += w[i] + 6;
     }
-    lv_obj_t *cl = btn(t, 50, 32, LV_SYMBOL_TRASH, NULL, NULL);       // hold to clear the log
+    lv_obj_t *cl = btn(t, 50, 32, LV_SYMBOL_TRASH, NULL, NULL);
     lv_obj_set_pos(cl, 420, 36);
     lv_obj_set_style_border_color(cl, lv_color_hex(COL_BAD), 0);
     lv_obj_add_event_cb(cl, wn_clear_cb, LV_EVENT_LONG_PRESSED, NULL);
@@ -1852,9 +1852,9 @@ static void warn_page(lv_obj_t *tv)
 static void update_warn(void)
 {
     if (cur_page != P_WARN) return;
-    if (wn_seen != ev_ver || lv_tick_elaps(wn_built_ms) > 30000) wn_build();   // live durations every 30 s
+    if (wn_seen != ev_ver || lv_tick_elaps(wn_built_ms) > 30000) wn_build();
 }
-// detail view: everything about one event + what to do
+
 static void ev_detail_open(int slot)
 {
     ev_t *e = ev_slot(slot);
@@ -1888,7 +1888,7 @@ static void ev_detail_open(int slot)
     }
 }
 
-// ---------- toast: pops up when a new issue starts ----------
+
 static lv_obj_t *toast = NULL;
 static lv_timer_t *toast_tmr = NULL;
 static int toast_slot = -1;
@@ -1899,9 +1899,9 @@ static void ui_ev_notify(int slot)
 {
     ev_t *e = ev_slot(slot);
     if (!e || !tb_page) return;
-    if (e->sev == SEV_INFO) return;                              // info goes to the log only
+    if (e->sev == SEV_INFO) return;
     if (e->type != EV_TEMP_HIGH && e->type != EV_TEMP_LOW && e->type != EV_HUM_HIGH && e->type != EV_HUM_LOW &&
-        e->type != EV_AIR_POOR && e->type != EV_SMOKE) PLAY(BEEP_WARN, false);   // sensor alarms already have their own beep code
+        e->type != EV_AIR_POOR && e->type != EV_SMOKE) PLAY(BEEP_WARN, false);
     toast_hide();
     toast_slot = slot;
     toast = lv_obj_create(lv_layer_top());
@@ -1929,11 +1929,11 @@ static void ui_ev_notify(int slot)
     lv_obj_set_pos(t2, 52, 32);
     toast_tmr = lv_timer_create(toast_tmr_cb, e->sev >= SEV_CRIT ? 60000 : 12000, NULL);
     lv_timer_set_repeat_count(toast_tmr, 1);
-    lv_disp_trig_activity(NULL);                                 // wake the screen
+    lv_disp_trig_activity(NULL);
     ev_ver++;
 }
 
-// ---------- EMAIL ALERTS page ----------
+
 static lv_obj_t *em_kv[6], *em_pill, *em_tg[3];
 static void em_toggle_cb(lv_event_t *e)
 {
@@ -1945,7 +1945,7 @@ static void em_toggle_cb(lv_event_t *e)
     email_save();
 }
 static void em_test_cb(lv_event_t *e) { (void)e; if (email_ready()) { ev_email_test(); em_state = 1; } }
-// set-up wizard: 3 steps, one keyboard
+
 static int ew_step = 0;
 static lv_obj_t *ew_ta, *ew_hint;
 static char ew_user[64], ew_to[64];
@@ -1979,7 +1979,7 @@ static void ew_kb_cb(lv_event_t *e)
         strcpy(em_host, "smtp.gmail.com"); em_port = 465; em_cfg.on = 1;
         email_save();
         tool_close();
-        ev_email_test();                                         // prove it works right away
+        ev_email_test();
         em_state = 1;
         return;
     }
@@ -2060,7 +2060,7 @@ static void update_email(void)
     snprintf(b, sizeof(b), LV_SYMBOL_OK "  Resolved: %s", em_cfg.resolved ? "On" : "Off"); set_text(em_tg[2], b);
 }
 
-// ---------- boot splash: SENTRY knight crest ----------
+
 static bool ui_modal_open(void) { return wm != NULL || hm != NULL || tm != NULL || cal_step >= 0; }
 static void splash_done_cb(lv_anim_t *a) { lv_obj_del((lv_obj_t *)a->var); }
 static void ty_anim_cb(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, (lv_coord_t)v, 0); }
@@ -2085,15 +2085,15 @@ static void make_splash(void)
     lv_obj_set_size(ov, H_RES, V_RES);
     lv_obj_set_style_bg_color(ov, lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(ov, LV_OPA_COVER, 0);
-    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);              // swallow taps while it shows
+    lv_obj_add_flag(ov, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t *k = lv_img_create(ov);                         // knight crest, left
+    lv_obj_t *k = lv_img_create(ov);
     lv_img_set_src(k, &knight_img);
     lv_obj_align(k, LV_ALIGN_LEFT_MID, 36, -8);
     splash_anim(k, ty_anim_cb, 40, 0, 0, 500);
     splash_anim(k, opa_anim_cb, LV_OPA_TRANSP, LV_OPA_COVER, 0, 500);
 
-    lv_obj_t *t = lbl(ov, &lv_font_montserrat_48, COL_GOLD_HI, "SENTRY");   // wordmark, right
+    lv_obj_t *t = lbl(ov, &lv_font_montserrat_48, COL_GOLD_HI, "SENTRY");
     lv_obj_set_style_text_letter_space(t, 6, 0);
     lv_obj_align(t, LV_ALIGN_LEFT_MID, 214, -34);
     splash_anim(t, tx_anim_cb, 40, 0, 250, 450);
@@ -2104,7 +2104,7 @@ static void make_splash(void)
     lv_obj_align(s, LV_ALIGN_LEFT_MID, 218, 16);
     splash_anim(s, opa_anim_cb, LV_OPA_TRANSP, LV_OPA_COVER, 500, 400);
 
-    lv_obj_t *track = lv_obj_create(ov);                     // loading bar
+    lv_obj_t *track = lv_obj_create(ov);
     lv_obj_remove_style_all(track);
     lv_obj_set_size(track, 220, 4);
     lv_obj_align(track, LV_ALIGN_LEFT_MID, 218, 56);
@@ -2119,7 +2119,7 @@ static void make_splash(void)
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     splash_anim(bar, w_anim_cb, 0, 220, 600, 1500);
 
-    lv_anim_t f; lv_anim_init(&f);                           // then cut straight to the dashboard
+    lv_anim_t f; lv_anim_init(&f);
     lv_anim_set_var(&f, ov);
     lv_anim_set_exec_cb(&f, NULL);
     lv_anim_set_values(&f, 0, 1);
@@ -2129,7 +2129,7 @@ static void make_splash(void)
     lv_anim_start(&f);
 }
 
-// ---------- build everything ----------
+
 static void ui_build(void)
 {
     lv_theme_t *th = lv_theme_default_init(lv_disp_get_default(), lv_color_hex(COL_GOLD), lv_color_hex(ACC_NET),
@@ -2141,7 +2141,7 @@ static void ui_build(void)
     g_tv = tv;
     lv_obj_set_style_bg_color(tv, lv_color_hex(COL_BG), 0);
     lv_obj_set_scrollbar_mode(tv, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_clear_flag(tv, LV_OBJ_FLAG_SCROLLABLE);   // pages change by flick (touch_cb) or tap, never by dragging
+    lv_obj_clear_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(tv, tv_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
     home_page(tv);
     warn_page(tv);
@@ -2170,7 +2170,7 @@ static void ui_build(void)
     topbar_page(P_HOME);
     wipe_init();
     make_splash();
-    dim_ov = lv_obj_create(lv_layer_top());       // software brightness: black veil over everything
+    dim_ov = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(dim_ov);
     lv_obj_set_size(dim_ov, H_RES, V_RES);
     lv_obj_set_style_bg_color(dim_ov, lv_color_hex(0x000000), 0);
@@ -2178,7 +2178,7 @@ static void ui_build(void)
     apply_brightness();
 }
 
-// ---------- periodic refresh (every 500 ms) ----------
+
 static float dew_point_c(float tc, float rh)
 {
     if (rh <= 0) return tc;
@@ -2215,7 +2215,7 @@ static void ui_refresh_pages(void)
         kv_set(pg[2].extra, e, COL_TEXT);
         page_stats(&pg[2], " inHg");
         bool smoke_now = smoke_state == SMOKE_OK && smoke_alarm;
-        if (smoke_now) {                                 // smoke: air is poor, no IAQ value
+        if (smoke_now) {
             gauge_word(&pg[3], "POOR", "smoke detected", "POOR - SMOKE", true, false);
             kv_set(pg[3].extra, "IAQ paused while smoke is present", COL_BAD);
         } else if (s_gas_valid) {
@@ -2233,7 +2233,7 @@ static void ui_refresh_pages(void)
             kv_set(pg[3].extra, e, s_bsec && s_iaq_acc < 2 ? COL_WARN : COL_TEXT);
             page_stats(&pg[3], "");
         } else gauge_fault(&pg[3], "HEATER WARMING", "BME688 gas reading not ready yet", COL_WARN);
-        // home cards
+
         snprintf(b, sizeof(b), "%.1f°%s", cfg.units_c ? s_temp : tF, cfg.units_c ? "C" : "F");
         home_card(0, b, t_hi ? "Too hot" : (t_lo ? "Too cold" : temp_status(s_temp)), t_hi || t_lo ? COL_BAD : COL_OK);
         snprintf(b, sizeof(b), "%.0f%%", s_hum);
@@ -2260,7 +2260,7 @@ static void ui_refresh_pages(void)
         home_card(0, "--", "Sensor offline", col); home_card(1, "--", "Sensor offline", col);
         home_card(2, "--", "Sensor offline", col); home_card(4, "--", "Sensor offline", col);
     }
-    // smoke
+
     if (smoke_state == SMOKE_NOT_CONNECTED) {
         gauge_fault(&pg[4], "NOT CONNECTED", "MQ-2 smoke sensor not detected", COL_BAD);
         home_card(3, "--", "Not connected", COL_BAD);
@@ -2287,11 +2287,11 @@ static void ui_refresh_pages(void)
         set_col(pg[4].trend, smoke_alarm ? COL_BAD : COL_OK);
         home_card(3, smoke_alarm ? "SMOKE" : "Clear", smoke_alarm ? "DETECTED!" : "No smoke", smoke_alarm ? COL_BAD : COL_OK);
     }
-    // network card
+
     if (wifi_conn) { snprintf(b, sizeof(b), "%d dBm", wifi_rssi); snprintf(e, sizeof(e), "%s%s", wifi_ssid, eth_state == ETH_UP ? " + LAN" : ""); }
     else { strcpy(b, "--"); snprintf(e, sizeof(e), "Wi-Fi connecting"); }
     home_card(5, b, e, wifi_conn ? COL_OK : COL_WARN);
-    // alert banner
+
     int nact = ev_active_count(SEV_WARN);
     if (alarm_msg[0]) pill_set(home_alert, alarm_msg, COL_BAD);
     else if (nact) { snprintf(b, sizeof(b), LV_SYMBOL_WARNING "  %d active issue%s - tap to view", nact, nact == 1 ? "" : "s");

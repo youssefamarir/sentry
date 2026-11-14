@@ -1,14 +1,14 @@
-// SENTRY sensor node - firmware for the SENTRY custom PCB (ESP32-S3-WROOM-1-N16R8).
-//
-// Display  (SPI3): SCLK=4 MOSI=5 CS=6 DC=7, RST/BL on MCP23017 GPA2/GPA1     ST7796S 480x320
-// Touch    (bit-bang SPI): DIN=47 CLK=48 DO=15, CS on MCP GPA0                XPT2046
-// Root I2C (I2C0): SDA=1 SCL=2 -> TCA9548A -> ch0 MCP23017 @0x20, ch1 BME688 @0x77/0x76
-// Ethernet (SPI2): SCLK=13 MISO=12 MOSI=11 CS=14 INT=10 RST=9                W5500
-// Analog:          MQ-2 AO on GPIO8, battery divider on GPIO3
-// Expander:        buzzer GPA4, fan GPA3, POE/USB/BAT LEDs GPA5-7, MQ-2 heater GPB1
-//
-// Every peripheral is optional: if one is missing the UI still runs and the page
-// for that peripheral shows a red fault message instead of data.
+
+
+
+
+
+
+
+
+
+
+
 
 #include <stdio.h>
 #include <string.h>
@@ -52,23 +52,23 @@
 #include "esp_http_client.h"
 #include <time.h>
 #include <math.h>
-#include "web_app.h"            // gzipped single-page web app (built from web/app.html by tools/make_web.py)
+#include "web_app.h"
 #include "board.h"
 #include "board_io.h"
 
 static const char *TAG = "node";
 #define FW_VERSION "8.6"
 
-// ---- Wi-Fi / MQTT broker / weather API key (src/secrets.h, not in git) ----
+
 #include "secrets.h"
 
-// ---- MQTT / hub config ----
-// NODE_ID must be unique per node (use "closet2" on the second one).
+
+
 #define NODE_ID     "closet1"
 #define MQTT_TOPIC  "sentry/" NODE_ID "/data"
 #define MQTT_STATUS "sentry/" NODE_ID "/status"
 
-// ---- theme (black + gold) ----
+
 #define COL_BG       0x0A0A0B
 #define COL_GOLD     0xE0B54F
 #define COL_GOLD_HI  0xFFD98A
@@ -79,19 +79,19 @@ static const char *TAG = "node";
 #define COL_WARN     0xFFB020
 #define COL_BAD      0xFF3030
 
-// ---- display ----
+
 #define H_RES 480
 #define V_RES 320
 static spi_device_handle_t spi;
 
-// ---- touch ----
+
 typedef struct { uint16_t ax, ay, bx, by; uint8_t swap, rot, valid; } tcal_t;
 static tcal_t tcal = { 0 };
-static int cal_step = -1;                   // -1 = not calibrating
+static int cal_step = -1;
 static volatile bool touch_ok = false;
 static volatile uint32_t touch_count = 0;
 
-// ---- BME688 ----
+
 typedef enum { BME_SEARCHING = 0, BME_OK, BME_NOT_FOUND, BME_LOST } bme_state_t;
 static i2c_master_dev_handle_t bme_dev;
 static struct bme68x_dev bme;
@@ -103,24 +103,24 @@ static char bme_diag[32] = "starting";
 static uint8_t bme_addr = 0;
 static int bme_channel = -1;
 
-// shared sensor values (written by sensor task, read by UI)
+
 static volatile float s_temp = 0, s_hum = 0, s_pres = 0, s_gas = 0;
-static volatile float s_temp_raw = 0, s_hum_raw = 0, s_pres_raw = 0;   // straight from the BME688, no offsets
-static volatile float s_iaq_raw = 0;                   // IAQ before the user's offset
+static volatile float s_temp_raw = 0, s_hum_raw = 0, s_pres_raw = 0;
+static volatile float s_iaq_raw = 0;
 static volatile bool s_valid = false, s_gas_valid = false;
-static volatile int s_aq = 0;               // 0-100 air score, 100 = clean (kept for the hub; = 100 - IAQ/3)
-static volatile bool s_aq_cal = true;       // still learning the clean-air baseline (air alerts held off)
-// Bosch BSEC 2: Indoor Air Quality index from gas resistance + temperature + humidity.
-// IAQ 0-500, lower = cleaner. eCO2 / bVOC are estimates from the gas reading, not real CO2 / VOC sensors.
+static volatile int s_aq = 0;
+static volatile bool s_aq_cal = true;
+
+
 static volatile float s_iaq = 0, s_siaq = 0, s_eco2 = 0, s_bvoc = 0;
-static volatile int s_iaq_acc = 0;          // BSEC accuracy: 0 stabilising, 1 learning, 2 calibrating, 3 calibrated
-static volatile bool s_bsec = false;        // true = IAQ from BSEC; false = fallback score from the old method
+static volatile int s_iaq_acc = 0;
+static volatile bool s_bsec = false;
 static char bsec_ver[16] = "";
-static volatile uint32_t s_seq = 0;         // increments on every new BME reading
-static volatile int64_t s_sample_ms = 0;    // when the last BME reading was taken
-// ---- latency statistics ----
-// hub: node publishes a reading (QoS 1) -> broker on the Pi acknowledges it (PUBACK)
-// web: browser pings the node over the live WebSocket and reports the round trip back
+static volatile uint32_t s_seq = 0;
+static volatile int64_t s_sample_ms = 0;
+
+
+
 #define LAT_N 60
 typedef struct { uint32_t last, min, max, n, lost; uint16_t ring[LAT_N]; int ri, rn; } lat_t;
 static lat_t lat_hub = { .min = UINT32_MAX }, lat_web = { .min = UINT32_MAX };
@@ -135,14 +135,14 @@ static void lat_add(lat_t *l, uint32_t ms)
     if (l->rn < LAT_N) l->rn++;
     taskEXIT_CRITICAL(&lat_mux);
 }
-static uint32_t lat_avg(const lat_t *l)          // average of the last 60 samples
+static uint32_t lat_avg(const lat_t *l)
 {
     if (!l->rn) return 0;
     uint32_t sum = 0;
     for (int i = 0; i < l->rn; i++) sum += l->ring[i];
     return sum / l->rn;
 }
-static int lat_ring_json(const lat_t *l, char *o, size_t n)   // oldest -> newest
+static int lat_ring_json(const lat_t *l, char *o, size_t n)
 {
     int k = snprintf(o, n, "[");
     for (int i = 0; i < l->rn && k < (int)n - 8; i++) k += snprintf(o + k, n - k, "%s%u", i ? "," : "", l->ring[(l->ri - l->rn + i + LAT_N) % LAT_N]);
@@ -150,47 +150,47 @@ static int lat_ring_json(const lat_t *l, char *o, size_t n)   // oldest -> newes
     return k;
 }
 
-// ---- smoke (MQ-2) + battery ----
+
 typedef enum { SMOKE_NOT_CONNECTED = 0, SMOKE_WARMING, SMOKE_OK } smoke_state_t;
 static volatile smoke_state_t smoke_state = SMOKE_NOT_CONNECTED;
-static volatile int smoke_mv = 0, smoke_pct = 0, batt_mv = -1;   // smoke_pct = % rise over clean air
+static volatile int smoke_mv = 0, smoke_pct = 0, batt_mv = -1;
 static volatile bool smoke_alarm = false;
-static volatile int64_t smoke_last_ms = 0;   // last time smoke was detected (for "seen in the last 10 min")
+static volatile int64_t smoke_last_ms = 0;
 
-// ---- buzzer codes (on, off, on, off ... in ms) ----
-static const uint16_t TUNE_BOOT[]   = { 70, 60, 70, 60, 260 };                  // short-short-long: powered up
+
+static const uint16_t TUNE_BOOT[]   = { 70, 60, 70, 60, 260 };
 static const uint16_t TUNE_UNMUTE[] = { 60, 60, 140 };
-static const uint16_t BEEP_SMOKE[]  = { 500, 500, 500, 500, 500 };              // 3 long = smoke (fire-alarm T3 pattern)
-static const uint16_t BEEP_TEMP[]   = { 400, 250, 400 };                        // 2 long = temperature
-static const uint16_t BEEP_HUM[]    = { 600, 200, 120 };                        // long + short = humidity
-static const uint16_t BEEP_AIR[]    = { 120, 120, 120, 120, 120 };              // 3 short = air quality
-static const uint16_t BEEP_MULTI[]  = { 80, 80, 80, 80, 80, 80, 80, 80, 80 };   // 5 rapid = 2+ problems at once
-static const uint16_t BEEP_WARN[]   = { 60 };                                   // 1 chirp = early warning
+static const uint16_t BEEP_SMOKE[]  = { 500, 500, 500, 500, 500 };
+static const uint16_t BEEP_TEMP[]   = { 400, 250, 400 };
+static const uint16_t BEEP_HUM[]    = { 600, 200, 120 };
+static const uint16_t BEEP_AIR[]    = { 120, 120, 120, 120, 120 };
+static const uint16_t BEEP_MULTI[]  = { 80, 80, 80, 80, 80, 80, 80, 80, 80 };
+static const uint16_t BEEP_WARN[]   = { 60 };
 #define PLAY(seq, force) board_play(seq, sizeof(seq) / sizeof(seq[0]), force)
 static char alarm_msg[48] = "";
 
-// ---- US unit helpers ----
+
 static inline float C2F(float c) { return c * 9.0f / 5.0f + 32.0f; }
 static inline float hpa2inHg(float h) { return h * 0.0295299830714f; }
 static int air_index(float kohm);
 
-// ---- history ring buffer: 2880 samples (5 min -> 10 days, 15 min -> 30 days) ----
+
 #define HIST_SAMPLES 2880
-#define HIST_MINUTES 5          // TESTING: one sample every 5 min (set back to 15 for 30 days of history)
+#define HIST_MINUTES 5
 #define HIST_INTERVAL_MS (HIST_MINUTES * 60 * 1000)
 typedef struct { int16_t t, h, p, a; } hist_pt;
-EXT_RAM_BSS_ATTR static hist_pt hist[HIST_SAMPLES];   // 23 KB, lives in PSRAM
-EXT_RAM_BSS_ATTR static int16_t hist_s[HIST_SAMPLES];  // smoke per sample: 100 = detected, 0 = clear, -1 = no reading
+EXT_RAM_BSS_ATTR static hist_pt hist[HIST_SAMPLES];
+EXT_RAM_BSS_ATTR static int16_t hist_s[HIST_SAMPLES];
 static int hist_head = 0, hist_count = 0;
 static int64_t last_hist_ms = 0;
 
-// ---- trend detection ----
-#define TREND_WIN 30   // 30 readings x 2 s = 1 minute window
+
+#define TREND_WIN 30
 static float trend_temp[TREND_WIN], trend_hum[TREND_WIN], trend_pres[TREND_WIN];
 static int trend_idx = 0, trend_n = 0;
 static char predict_msg[64] = "";
 
-// ---- ethernet (W5500) ----
+
 typedef enum { ETH_STARTING = 0, ETH_NO_CHIP, ETH_NO_CABLE, ETH_NO_IP, ETH_UP } eth_state_t;
 static volatile eth_state_t eth_state = ETH_STARTING;
 static esp_netif_t *eth_netif = NULL;
@@ -198,13 +198,13 @@ static esp_eth_handle_t g_eth = NULL;
 static char net_ip[20] = "---", net_mask[20] = "---", net_gw[20] = "---";
 static char net_mac[20] = "---", net_dns[20] = "---";
 static volatile bool net_link = false, net_gotip = false;
-static volatile int eth_speed = 0;          // 10 / 100
+static volatile int eth_speed = 0;
 static volatile bool eth_full_duplex = false;
 static volatile uint32_t eth_rx_frames = 0, eth_disc_frames = 0, eth_link_changes = 0;
 
-// ---- wifi state ----
+
 static esp_netif_t *wifi_netif = NULL, *ap_netif = NULL;
-// Built-in hotspot: campus / guest Wi-Fi (client isolation) blocks phones from reaching the node,
+
 // so the node also runs its own access point. Join it and open http://192.168.4.1
 #define AP_SSID "SENTRY-" NODE_ID
 #define AP_PASS "sentry1234"
@@ -214,69 +214,69 @@ static volatile int ap_clients = 0;
 static volatile bool wifi_conn = false;
 static volatile int wifi_reason = 0;
 static char wifi_ssid[40] = "---", wifi_bssid[20] = "---", wifi_ip[20] = "---", wifi_auth[16] = "---";
-// extra link details for the Wi-Fi page
+
 static char wifi_mask[20] = "--", wifi_gw[20] = "--", wifi_dns1[20] = "--", wifi_dns2[20] = "--", wifi_mac[20] = "--", wifi_phy[16] = "--";
 static volatile int wifi_drops = 0, wifi_last_drop = 0;
-static volatile int64_t wifi_since = 0;          // ms when the current link got its IP
+static volatile int64_t wifi_since = 0;
 static int wifi_rssi = 0, wifi_chan = 0;
 
-// ---- switch discovery (LLDP / CDP / FDP) ----
+
 static char sw_proto[12] = "---", sw_name[40] = "Listening...", sw_port[40] = "---";
 static char sw_vlan[16] = "---", sw_vmode[24] = "---", sw_mgmt[20] = "---";
 static int sw_vlan_count = 0;
 static volatile bool sw_found = false;
 
-// ---- web server ----
+
 static httpd_handle_t g_httpd = NULL;
 static int g_ws_fd = -1;
 static int64_t g_boot_us = 0;
 
-// ---- weather (Orlando) ----
+
 #define OWM_LAT "28.54"
 #define OWM_LON "-81.38"
 static char owm_key[48] = "";
 static char wx_cond[16] = "";
 static int wx_temp = -999;
-static int wx_pres_hpa = 0;                 // sea-level pressure from the weather report (for calibration)
+static int wx_pres_hpa = 0;
 static volatile bool wx_valid = false, wx_refetch = false;
 static char wx_msg[24] = "Weather...";
 
-// ---- UI objects ----
+
 static lv_obj_t *home_clock = NULL;
 static lv_obj_t *wx_icon = NULL, *wx_temp_lbl = NULL, *wx_cond_lbl = NULL;
 static lv_obj_t *g_tv = NULL, *g_home_tile = NULL, *g_set_tile = NULL;
 static lv_obj_t *dim_ov = NULL;
-static volatile bool settings_dirty = false;   // set by web handler, applied in the LVGL loop
+static volatile bool settings_dirty = false;
 static bool screen_asleep = false;
 
-// ---- user settings (NVS namespace "cfg") ----
+
 typedef struct {
     uint8_t ver;
-    uint8_t buzzer_on;     // 1 = sounds, 0 = muted
-    uint8_t bright;        // 25..100 %
-    uint8_t units_c;       // 0 = F, 1 = C
-    uint8_t smoke_sens;    // 0 low, 1 medium, 2 high
-    uint8_t fan_mode;      // 0 auto, 1 on, 2 off
-    uint8_t sleep_min;     // 0 = never
-    int8_t  toffs_x2;      // (v3, unused - replaced by toffs_x10)
-    uint8_t lcd_inv;       // 1 = invert colours
-    uint8_t rot180;        // 1 = screen upside down
-    int16_t toffs_x10;     // temperature offset, 0.1 F steps
-    int8_t  hoffs;         // humidity offset, % RH
-    int16_t poffs_x100;    // pressure offset, 0.01 inHg steps (v6)
-    int16_t iaq_offs;      // IAQ offset, index points (v6)
+    uint8_t buzzer_on;
+    uint8_t bright;
+    uint8_t units_c;
+    uint8_t smoke_sens;
+    uint8_t fan_mode;
+    uint8_t sleep_min;
+    int8_t  toffs_x2;
+    uint8_t lcd_inv;
+    uint8_t rot180;
+    int16_t toffs_x10;
+    int8_t  hoffs;
+    int16_t poffs_x100;
+    int16_t iaq_offs;
 } settings_t;
 #define SET_VER 6
-#define SET_V4_BYTES 13    // ver .. hoffs = the whole v4 layout (14 bytes with padding)
+#define SET_V4_BYTES 13
 _Static_assert(sizeof(settings_t) == 18, "settings layout changed - add a migration");
-// Factory sensor offsets: matched to a Taylor reference (75.3 F / 51 %) on the bench.
-// BME688 reads warm from self-heating + the ESP32 next to it.
+
+
 #define TOFFS_DEFAULT_X10 (-23)
 #define HOFFS_DEFAULT     (-2)
-static settings_t cfg = { SET_VER, 1, 100, 0, 1, 1, 0, 0, 0, 0, TOFFS_DEFAULT_X10, HOFFS_DEFAULT, 0, 0 };   // fan defaults to ON
+static settings_t cfg = { SET_VER, 1, 100, 0, 1, 1, 0, 0, 0, 0, TOFFS_DEFAULT_X10, HOFFS_DEFAULT, 0, 0 };
 static char mqtt_uri[96] = "", mqtt_user[40] = "", mqtt_pass[48] = "";
 static volatile bool mqtt_restart = false;
-static const int SMOKE_ALARM_RISE[3] = { 15, 10, 6 };     // % rise over clean air that counts as smoke (Low / Medium / High)
+static const int SMOKE_ALARM_RISE[3] = { 15, 10, 6 };
 static const char *SENS_NAME[3] = { "Low", "Medium", "High" };
 static const char *FAN_NAME[3] = { "Auto", "On", "Off" };
 
@@ -299,17 +299,17 @@ static void settings_load(void)
     settings_t tmp; size_t sz = sizeof(tmp);
     if (nvs_get_blob(h, "set", &tmp, &sz) == ESP_OK) {
         if (sz == sizeof(tmp) && tmp.ver == SET_VER) cfg = tmp;
-        else if ((sz == 14 && tmp.ver == 4) || (sz == 16 && tmp.ver == 5)) {   // v7.5 (v4) or the mmHg test build (v5)
+        else if ((sz == 14 && tmp.ver == 4) || (sz == 16 && tmp.ver == 5)) {
             memcpy(&cfg, &tmp, SET_V4_BYTES);
             cfg.poffs_x100 = 0; cfg.iaq_offs = 0;
-            if (tmp.ver == 5) {                          // v5 kept a pressure offset in 0.1 mmHg at byte 14
+            if (tmp.ver == 5) {
                 int16_t mm10; memcpy(&mm10, (uint8_t *)&tmp + 14, 2);
                 cfg.poffs_x100 = (int16_t)lroundf(mm10 / 10.0f / 25.4f * 100.0f);
             }
             cfg.ver = SET_VER;
         }
-        else if (sz == 10 && tmp.ver == 3) {             // v3 -> v4: keep the user's choices, add sensor offsets
-            memcpy(&cfg, &tmp, 7);                       // ver..sleep_min
+        else if (sz == 10 && tmp.ver == 3) {
+            memcpy(&cfg, &tmp, 7);
             cfg.lcd_inv = ((uint8_t *)&tmp)[8]; cfg.rot180 = ((uint8_t *)&tmp)[9];
             cfg.ver = SET_VER; cfg.bright = 100;
         }
@@ -330,7 +330,7 @@ static inline int smoke_alarm_level(void) { return SMOKE_ALARM_RISE[cfg.smoke_se
 
 static void lv_tick_task(void *a) { (void)a; lv_tick_inc(1); }
 
-// style setters that only touch the object when the value really changes (fewer redraws)
+
 static void set_col(lv_obj_t *o, uint32_t c)
 {
     lv_color_t n = lv_color_hex(c);
@@ -354,14 +354,14 @@ static void set_text(lv_obj_t *l, const char *s)
 {
     if (!l) return;
     const char *cur = lv_label_get_text(l);
-    if (cur && strcmp(cur, s) == 0) return;    // avoid needless redraws
+    if (cur && strcmp(cur, s) == 0) return;
     lv_label_set_text(l, s);
 }
 
-// ================= DISPLAY =================
+
 static spi_transaction_t lcd_trans;
 static bool lcd_dma_pending = false;
-static void lcd_drain(void)              // wait for the last background pixel transfer
+static void lcd_drain(void)
 {
     if (!lcd_dma_pending) return;
     spi_transaction_t *r;
@@ -369,7 +369,7 @@ static void lcd_drain(void)              // wait for the last background pixel t
     gpio_set_level(LCD_CS, 1);
     lcd_dma_pending = false;
 }
-// CS and DC must never change while a pixel transfer is still running
+
 static void cs(int l) { lcd_drain(); gpio_set_level(LCD_CS, l); }
 static void dc(int l) { lcd_drain(); gpio_set_level(LCD_DC, l); }
 static void spi_send(const uint8_t *d, int n)
@@ -384,18 +384,18 @@ static void wr_data(uint8_t d) { dc(1); cs(0); spi_send(&d, 1); cs(1); }
 static void wr_cmd_data(uint8_t c, const uint8_t *d, int n) { wr_cmd(c); for (int i = 0; i < n; i++) wr_data(d[i]); }
 static void apply_lcd_mode(void)
 {
-    // landscape: MV|BGR = 0x28, upside down: MY|MX|MV|BGR = 0xE8
+
     uint8_t mad = cfg.rot180 ? 0xE8 : 0x28;
     wr_cmd_data(0x36, &mad, 1);
     wr_cmd(cfg.lcd_inv ? 0x21 : 0x20);
 }
-static void init_reg(void)   // ST7796S
+static void init_reg(void)
 {
-    wr_cmd(0x01); vTaskDelay(pdMS_TO_TICKS(120));            // software reset
-    wr_cmd(0x11); vTaskDelay(pdMS_TO_TICKS(120));            // sleep out
-    wr_cmd_data(0xF0, (const uint8_t[]){ 0xC3 }, 1);          // command set 2 enable
+    wr_cmd(0x01); vTaskDelay(pdMS_TO_TICKS(120));
+    wr_cmd(0x11); vTaskDelay(pdMS_TO_TICKS(120));
+    wr_cmd_data(0xF0, (const uint8_t[]){ 0xC3 }, 1);
     wr_cmd_data(0xF0, (const uint8_t[]){ 0x96 }, 1);
-    wr_cmd_data(0x3A, (const uint8_t[]){ 0x55 }, 1);          // 16-bit colour
+    wr_cmd_data(0x3A, (const uint8_t[]){ 0x55 }, 1);
     wr_cmd_data(0xB4, (const uint8_t[]){ 0x01 }, 1);
     wr_cmd_data(0xB6, (const uint8_t[]){ 0x80, 0x02, 0x3B }, 3);
     wr_cmd_data(0xE8, (const uint8_t[]){ 0x40, 0x8A, 0x00, 0x00, 0x29, 0x19, 0xA5, 0x33 }, 8);
@@ -406,10 +406,10 @@ static void init_reg(void)   // ST7796S
     wr_cmd_data(0xE0, (const uint8_t[]){ 0xF0, 0x09, 0x0B, 0x06, 0x04, 0x15, 0x2F, 0x54, 0x42, 0x3C, 0x17, 0x14, 0x18, 0x1B }, 14);
     wr_cmd_data(0xE1, (const uint8_t[]){ 0xE0, 0x09, 0x0B, 0x06, 0x04, 0x03, 0x2B, 0x43, 0x42, 0x3B, 0x16, 0x14, 0x17, 0x1B }, 14);
     vTaskDelay(pdMS_TO_TICKS(120));
-    wr_cmd_data(0xF0, (const uint8_t[]){ 0x3C }, 1);          // command set 2 disable
+    wr_cmd_data(0xF0, (const uint8_t[]){ 0x3C }, 1);
     wr_cmd_data(0xF0, (const uint8_t[]){ 0x69 }, 1);
     apply_lcd_mode();
-    wr_cmd(0x29); vTaskDelay(pdMS_TO_TICKS(20));             // display on
+    wr_cmd(0x29); vTaskDelay(pdMS_TO_TICKS(20));
 }
 static void set_window(int x0, int y0, int x1, int y1)
 {
@@ -418,15 +418,15 @@ static void set_window(int x0, int y0, int x1, int y1)
     wr_cmd(0x2C);
 }
 static lv_disp_draw_buf_t draw_buf;
-#define BUF_LINES 16     // 2 x 15 KB DMA band buffers in internal RAM (was 24 lines = 2 x 23 KB)
+#define BUF_LINES 16
 static lv_color_t buf1[H_RES * BUF_LINES];
 static lv_color_t buf2[H_RES * BUF_LINES];
-// Pixels go out by DMA in the background while LVGL renders the next chunk into the other buffer.
+
 static void flush_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *cp)
 {
-    set_window(area->x1, area->y1, area->x2, area->y2);      // drains the previous transfer first
+    set_window(area->x1, area->y1, area->x2, area->y2);
     int n = (area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1);
-    dc(1); cs(0);                                            // (both wait for any running transfer)
+    dc(1); cs(0);
     memset(&lcd_trans, 0, sizeof(lcd_trans));
     lcd_trans.length = n * 16;
     lcd_trans.tx_buffer = cp;
@@ -445,9 +445,9 @@ static void lcd_fill(uint16_t rgb565)
     cs(1);
 }
 
-// ================= TOUCH (XPT2046, bit-banged SPI) =================
-// The three data wires can be auto-detected in any order (header SDA / SCL / MISO).
-static const uint8_t TP_PERM[6][3] = {      // { DIN, CLK, DO }
+
+
+static const uint8_t TP_PERM[6][3] = {
     { TP_DIN, TP_CLK, TP_DO }, { TP_CLK, TP_DIN, TP_DO }, { TP_DIN, TP_DO, TP_CLK },
     { TP_DO, TP_DIN, TP_CLK }, { TP_CLK, TP_DO, TP_DIN }, { TP_DO, TP_CLK, TP_DIN },
 };
@@ -483,41 +483,41 @@ static uint16_t xpt_cmd(uint8_t cmd)
     return (v >> 3) & 0x0FFF;
 }
 static int cmp_u16(const void *a, const void *b) { return (int)*(const uint16_t *)a - (int)*(const uint16_t *)b; }
-// live diagnostics shown on the calibration screen
+
 static volatile int tp_dbg_irq = -1, tp_dbg_z1 = 0, tp_dbg_z2 = 0, tp_dbg_x = 0, tp_dbg_y = 0;
 static void tp_cs(bool active) { board_mcp_set_a(MCP_A_TP_RST, active ? 0 : 1); }
-// Raw touch read. Returns true while pressed; rx/ry are 12-bit panel values.
+
 static bool xpt_read_raw(uint16_t *rx, uint16_t *ry)
 {
-    // 1) pen-down check on T_IRQ (MCP GPB6, low while touched)
+
     uint8_t gpb = 0xFF;
     bool irq_ok = board_mcp_read_b(&gpb) == ESP_OK;
     tp_dbg_irq = irq_ok ? ((gpb >> MCP_B_TP_INT) & 1) : -1;
-    if (irq_ok && tp_dbg_irq == 1) return false;            // not touched: no SPI traffic at all
-    // 2) read pressure + position with T_CS low
+    if (irq_ok && tp_dbg_irq == 1) return false;
+
     tp_cs(true);
     int z1 = xpt_cmd(0xB1), z2 = xpt_cmd(0xC1);
     uint16_t xs[7], ys[7];
-    xpt_cmd(0xD1);                                          // first conversion after a mux change is noisy
+    xpt_cmd(0xD1);
     for (int i = 0; i < 7; i++) { xs[i] = xpt_cmd(0xD1); ys[i] = xpt_cmd(0x91); }
-    xpt_cmd(0x90);                                          // PD=00: power down, re-arm T_IRQ
+    xpt_cmd(0x90);
     tp_cs(false);
     qsort(xs, 7, sizeof(uint16_t), cmp_u16);
     qsort(ys, 7, sizeof(uint16_t), cmp_u16);
     tp_dbg_z1 = z1; tp_dbg_z2 = z2; tp_dbg_x = xs[3]; tp_dbg_y = ys[3];
     bool dead = (z1 == 0 && z2 == 0 && xs[3] == 0) || (z1 == 4095 && z2 == 4095 && xs[3] == 4095);
     if (irq_ok && tp_dbg_irq == 0 && dead && !tp_perm_locked) {
-        tp_apply_pins((tp_perm + 1) % 6);                   // finger is down but no data: try another wire order
+        tp_apply_pins((tp_perm + 1) % 6);
         ESP_LOGW(TAG, "touch: no data, trying DIN=%d CLK=%d DO=%d", tp_din, tp_clk, tp_do);
         return false;
     }
     if (!dead && irq_ok && tp_dbg_irq == 0 && !tp_perm_locked && z1 > 20 && z1 < 4075) {
-        tp_perm_locked = true;                              // found a working order: keep it
+        tp_perm_locked = true;
         nvs_handle_t h;
         if (nvs_open("cfg", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "tpperm", (uint8_t)tp_perm); nvs_commit(h); nvs_close(h); }
         ESP_LOGI(TAG, "touch: wires found DIN=%d CLK=%d DO=%d", tp_din, tp_clk, tp_do);
     }
-    // 3) reject a dead bus (all 0s or all 1s) and weak presses
+
     if (z1 < 20 || z1 > 4075 || z2 < 20 || z2 > 4085) return false;
     if (xs[3] < 50 || xs[3] > 4050 || ys[3] < 50 || ys[3] > 4050) return false;
     if (4095 + z1 - z2 < TP_Z_THRESHOLD) return false;
@@ -567,21 +567,21 @@ static void touch_init(void)
     }
     tp_apply_pins(perm);
     tp_cs(true);
-    xpt_cmd(0x90);                          // PD=00: power-down between conversions, T_IRQ enabled
+    xpt_cmd(0x90);
     tp_cs(false);
     tcal_load();
     tcal_saved = tcal.valid;
-    if (!tcal.valid) {                      // never calibrated: typical 4" XPT2046 landscape values (not saved)
+    if (!tcal.valid) {
         tcal.ax = 3700; tcal.ay = 300; tcal.bx = 400; tcal.by = 3750; tcal.swap = 1; tcal.rot = cfg.rot180; tcal.valid = 1;
     }
     ESP_LOGI(TAG, "touch XPT2046 ready, calibration %s", tcal_saved ? "loaded" : "not saved yet -> calibrating");
 }
-// Debounced touch: a press must be seen twice, a release three times; the point is smoothed
-// and single-sample jumps (resistive-panel noise) are dropped.
-// Flick detection: once the finger has moved SWIPE_PX sideways (and clearly more sideways than
-// up/down) a page change is requested; the main loop performs it.
+
+
+
+
 #define SWIPE_PX 36
-static volatile int swipe_req = 0;          // +1 next page, -1 previous
+static volatile int swipe_req = 0;
 static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
 {
     (void)drv;
@@ -596,18 +596,18 @@ static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
             if (++on_cnt >= 2) { down = true; lx = x; ly = y; sx0 = x; sy0 = y; swiped = false; touch_ok = true; touch_count++; }
         } else {
             int dx = x - lx, dy = y - ly;
-            if (dx * dx + dy * dy < 90 * 90) {           // ignore wild single-sample jumps
-                lx = (lx + x * 3) / 4;                    // light smoothing, still follows swipes
+            if (dx * dx + dy * dy < 90 * 90) {
+                lx = (lx + x * 3) / 4;
                 ly = (ly + y * 3) / 4;
             }
             int mx = lx - sx0, my = ly - sy0;
             static int64_t last_swipe = 0;
             int64_t tnow = esp_timer_get_time() / 1000;
             if (!swiped && abs(mx) >= SWIPE_PX && abs(mx) * 2 > abs(my) * 3) {
-                swiped = true;                           // one page per touch, however long the drag
-                if (tnow - last_swipe > 350) {           // ignore bounces right after a page change
+                swiped = true;
+                if (tnow - last_swipe > 350) {
                     last_swipe = tnow;
-                    swipe_req = mx < 0 ? 1 : -1;         // finger moved left -> next page
+                    swipe_req = mx < 0 ? 1 : -1;
                 }
             }
         }
@@ -619,7 +619,7 @@ static void touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
     data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
-// ================= BME688 =================
+
 static BME68X_INTF_RET_TYPE bme_rd(uint8_t reg, uint8_t *d, uint32_t len, void *p)
 {
     (void)p;
@@ -672,7 +672,7 @@ static bool bme_try_init(void)
     return true;
 }
 
-// ================= BSEC (Bosch IAQ) =================
+
 static float sat_vp(float tc) { return 6.112f * expf(17.62f * tc / (243.12f + tc)); }
 #include "bsec_interface.h"
 #include "camera.h"
@@ -680,7 +680,7 @@ static float sat_vp(float tc) { return 6.112f * expf(17.62f * tc / (243.12f + tc
 #define BSEC_CHECK_INPUT(x, shift) ((x) & (1 << ((shift) - 1)))
 EXT_RAM_BSS_ATTR static uint8_t bsec_work[BSEC_MAX_WORKBUFFER_SIZE];
 static bsec_bme_settings_t bsec_set;
-static int64_t bsec_saved_ms = 0;          // when the learned state was last written to flash
+static int64_t bsec_saved_ms = 0;
 static int bsec_saved_acc = -1;
 
 static void bsec_state_save(void)
@@ -705,7 +705,7 @@ static void bsec_state_load(void)
     bsec_library_return_t r = bsec_set_state(st, n, bsec_work, sizeof(bsec_work));
     ESP_LOGI(TAG, "BSEC state restored (%u bytes): %d", (unsigned)n, r);
 }
-static void bsec_state_clear(void)            // forget the learned baseline (node moved to a new room)
+static void bsec_state_clear(void)
 {
     nvs_handle_t h;
     if (nvs_open("bsec", NVS_READWRITE, &h) == ESP_OK) { nvs_erase_key(h, "state"); nvs_commit(h); nvs_close(h); }
@@ -734,29 +734,29 @@ static bool bsec_start(void)
 }
 static inline float iaq_adjust(float raw) { float v = raw + iaq_offset(); return v < 0 ? 0 : (v > 500 ? 500 : v); }
 static inline int iaq_to_score(float iaq) { int s = (int)(100.0f - iaq / 3.0f + 0.5f); return s < 0 ? 0 : (s > 100 ? 100 : s); }
-// Store T / RH / P from one reading, with the user's calibration offsets (same as before BSEC)
+
 static void bme_store_tph(const struct bme68x_data *d)
 {
     float tc = d->temperature;
     float tc2 = tc + temp_offset_f() * 5.0f / 9.0f;
     s_temp_raw = tc; s_hum_raw = d->humidity;
-    float rh = d->humidity * sat_vp(tc) / sat_vp(tc2) + hum_offset();   // keep dew point, then trim
+    float rh = d->humidity * sat_vp(tc) / sat_vp(tc2) + hum_offset();
     if (rh > 100) rh = 100;
     if (rh < 0) rh = 0;
     s_pres_raw = d->pressure / 100.0f;
-    s_temp = tc2; s_hum = rh; s_pres = s_pres_raw + pres_offset_inhg() / 0.0295299830714f;   // user offset (inHg -> hPa)
+    s_temp = tc2; s_hum = rh; s_pres = s_pres_raw + pres_offset_inhg() / 0.0295299830714f;
     s_sample_ms = esp_timer_get_time() / 1000;
     bme.amb_temp = (int8_t)tc;
 }
-// One BSEC step: run the measurement BSEC asks for and feed the result back. false = sensor did not answer.
+
 static bool bsec_step(void)
 {
-    int64_t ts = esp_timer_get_time() * 1000LL;        // BSEC wants nanoseconds
+    int64_t ts = esp_timer_get_time() * 1000LL;
     bsec_library_return_t r = bsec_sensor_control(ts, &bsec_set);
     if (r < 0) { ESP_LOGW(TAG, "BSEC sensor_control %d", r); return true; }
     if (!bsec_set.trigger_measurement || bsec_set.op_mode != BME68X_FORCED_MODE) return true;
-    // BSEC only switches on the channels it needs (the IAQ solution does not use pressure, so it asks for
-    // pressure "off" and the BME688 then returns a stuck value). The node shows all three, so keep them on.
+
+
     bme_conf.os_hum = bsec_set.humidity_oversampling ? bsec_set.humidity_oversampling : BME68X_OS_2X;
     bme_conf.os_temp = bsec_set.temperature_oversampling ? bsec_set.temperature_oversampling : BME68X_OS_8X;
     bme_conf.os_pres = bsec_set.pressure_oversampling ? bsec_set.pressure_oversampling : BME68X_OS_4X;
@@ -795,9 +795,9 @@ static bool bsec_step(void)
         s_gas = d.gas_resistance / 1000.0f;
         if (got) {
             s_aq = iaq_to_score(s_iaq);
-            s_aq_cal = s_iaq_acc < 1;               // accuracy 0 = still stabilising (first ~5 min)
+            s_aq_cal = s_iaq_acc < 1;
             s_gas_valid = true;
-            // keep what BSEC learned: when it first reaches each accuracy level, then every 4 h
+
             int64_t now = esp_timer_get_time() / 1000;
             if ((s_iaq_acc >= 2 && s_iaq_acc > bsec_saved_acc) || (s_iaq_acc >= 1 && now - bsec_saved_ms > 4 * 3600000LL)) {
                 bsec_state_save(); bsec_saved_ms = now; bsec_saved_acc = s_iaq_acc;
@@ -815,7 +815,7 @@ static void smoke_update(void)
     static int accn = 0, over = 0, ring[3], rn = 0;
     int raw = board_mq2_mv();
     if (raw < 0) { smoke_state = SMOKE_NOT_CONNECTED; smoke_alarm = false; return; }
-    ring[rn++ % 3] = raw;                       // median of the last 3 samples kills ADC spikes, still reacts fast
+    ring[rn++ % 3] = raw;
     int n = rn < 3 ? rn : 3, s[3];
     memcpy(s, ring, sizeof(int) * n);
     for (int i = 1; i < n; i++) for (int j = i; j > 0 && s[j] < s[j - 1]; j--) { int x = s[j]; s[j] = s[j - 1]; s[j - 1] = x; }
@@ -829,19 +829,19 @@ static void smoke_update(void)
     int up_s = (int)((esp_timer_get_time() - g_boot_us) / 1000000);
     if (up_s < MQ2_WARMUP_S + 15) {
         smoke_state = SMOKE_WARMING; smoke_pct = 0;
-        if (up_s > MQ2_WARMUP_S - 15) { acc += mv; accn++; }   // clean-air baseline = last 30 s of warm-up
+        if (up_s > MQ2_WARMUP_S - 15) { acc += mv; accn++; }
         return;
     }
     if (base < 0) base = accn ? acc / accn : mv;
     float rise = (mv - base) / base * 100.0f;
     int lvl = smoke_alarm_level();
-    // follow slow sensor drift only while clearly clean (well under the alarm level), so smoke is never learned
+
     if (!smoke_alarm && rise < lvl * 0.4f) base += (mv - base) * (mv < base ? 0.05f : 0.002f);
     if (rise < 0) rise = 0;
     if (rise > 200) rise = 200;
     smoke_pct = (int)rise;
-    // Qualitative: smoke yes / no. On after 2 readings (~4 s) above the level - any real rise trips it.
-    // Off only after 5 readings (~10 s) back under half the level, so it does not flicker.
+
+
     static int under = 0;
     if (!smoke_alarm) { over = (rise >= lvl) ? over + 1 : 0; if (over >= 2) { smoke_alarm = true; under = 0; } }
     else { under = (rise < lvl * 0.5f) ? under + 1 : 0; if (under >= 5) { smoke_alarm = false; over = 0; } }
@@ -849,13 +849,13 @@ static void smoke_update(void)
     smoke_state = SMOKE_OK;
 }
 
-// Old air score (no BSEC): gas resistance vs. the cleanest air seen (75 %) + humidity comfort (25 %).
-// Only used if the BSEC library fails to start.
+
+
 static bool basic_step(void)
 {
     static int cycle = 0;
     static bool heat_on = true;
-    bool do_gas = (cycle++ % 3) == 0;              // heater only every 3rd reading, so it does not warm the sensor
+    bool do_gas = (cycle++ % 3) == 0;
     if (do_gas != heat_on) {
         bme_heat.enable = do_gas ? BME68X_ENABLE : BME68X_DISABLE;
         bme_heat.heatr_temp = 320; bme_heat.heatr_dur = 150;
@@ -875,7 +875,7 @@ static bool basic_step(void)
         s_gas = g;
         gas_n++;
         if (g > gas_base) gas_base = g;
-        else gas_base -= gas_base * 0.0002f;           // slow decay follows sensor ageing
+        else gas_base -= gas_base * 0.0002f;
         float gs = gas_base > 0 ? g / gas_base : 0;
         if (gs > 1) gs = 1;
         float h = s_hum, hs;
@@ -884,11 +884,11 @@ static bool basic_step(void)
         else hs = (100.0f - h) / 58.0f;
         if (hs < 0) hs = 0;
         s_aq = (int)(gs * 75.0f + hs * 25.0f + 0.5f);
-        s_iaq_raw = (100 - s_aq) * 3.0f;                // same 0-500 scale as BSEC, so alerts and charts match
+        s_iaq_raw = (100 - s_aq) * 3.0f;
         s_iaq = iaq_adjust(s_iaq_raw);
         s_aq = iaq_to_score(s_iaq);
         s_iaq_acc = gas_n < 30 ? 0 : 1;
-        s_aq_cal = gas_n < 30;                          // ~3 min burn-in
+        s_aq_cal = gas_n < 30;
         s_gas_valid = true;
     }
     s_seq++;
@@ -907,8 +907,8 @@ static void sensor_task(void *arg)
         int64_t wake = now + 2000;
         if (!sensor_ok) {
             if (now >= next_probe) {
-                if (bme_try_init() && s_bsec) memset(&bsec_set, 0, sizeof(bsec_set));   // measure right away
-                next_probe = now + 5000;          // hot-plug: retry every 5 s
+                if (bme_try_init() && s_bsec) memset(&bsec_set, 0, sizeof(bsec_set));
+                next_probe = now + 5000;
             }
         } else {
             bool ran = false, ok = true;
@@ -932,17 +932,17 @@ static void sensor_task(void *arg)
             }
         }
         now = esp_timer_get_time() / 1000;
-        if (now >= next_house) {                  // smoke sensor, battery and fan: every 2 s
+        if (now >= next_house) {
             next_house = now + 2000;
             int up_s = (int)((esp_timer_get_time() - g_boot_us) / 1000000);
             static bool heater_on = false;
-            if (!heater_on && up_s >= 15) { board_mq2_heater(true); heater_on = true; }   // after Wi-Fi has connected
+            if (!heater_on && up_s >= 15) { board_mq2_heater(true); heater_on = true; }
             smoke_update();
             batt_mv = board_bat_mv();
-            if (up_s < 10) board_fan(false);           // no fan inrush while booting
+            if (up_s < 10) board_fan(false);
             else if (cfg.fan_mode == 1) board_fan(true);
             else if (cfg.fan_mode == 2) board_fan(false);
-            else if (s_valid) {                       // auto, with hysteresis
+            else if (s_valid) {
                 float f = C2F(s_temp);
                 if (f >= FAN_ON_F) board_fan(true);
                 else if (f <= FAN_OFF_F) board_fan(false);
@@ -955,7 +955,7 @@ static void sensor_task(void *arg)
     }
 }
 
-// ================= ETHERNET =================
+
 static void str_copy(char *dst, size_t cap, const uint8_t *src, int len)
 {
     if (len < 0) len = 0;
@@ -1111,7 +1111,7 @@ static void eth_start(void)
     esp_eth_update_input_path(eth, eth_input_hook, NULL);
     esp_event_handler_register(ETH_EVENT, ESP_EVENT_ANY_ID, eth_event_handler, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, got_ip_handler, NULL);
-    eth_state = ETH_NO_CABLE;           // until the link-up event arrives
+    eth_state = ETH_NO_CABLE;
     esp_eth_start(eth);
     ESP_LOGI(TAG, "W5500 OK, MAC %s", net_mac);
     return;
@@ -1123,7 +1123,7 @@ fail:
     eth_state = ETH_NO_CHIP;
 }
 
-// ================= WIFI =================
+
 static const char *auth_str(wifi_auth_mode_t m)
 {
     switch (m) {
@@ -1166,7 +1166,7 @@ static void wifi_update_info(void)
 static char wifi_cfg_ssid[33] = WIFI_SSID, wifi_cfg_pass[65] = WIFI_PASS;
 static char wifi_prev_ssid[33], wifi_prev_pass[65];
 static volatile bool wifi_scanning = false, wifi_scan_done = false;
-static volatile int wifi_try = 0;             // 0 idle, 1 trying new network, 2 joined, 3 failed (reverted)
+static volatile int wifi_try = 0;
 static int64_t wifi_try_t0 = 0;
 static void wifi_creds_load(void)
 {
@@ -1186,11 +1186,11 @@ static void wifi_creds_save(void)
     nvs_set_str(h, "wssid", wifi_cfg_ssid); nvs_set_str(h, "wpass", wifi_cfg_pass);
     nvs_commit(h); nvs_close(h);
 }
-// Reconnects are scheduled from the main loop (not fired straight from the event handler):
-// a station stuck "connecting" to a missing network refuses every scan, which is why the
-// picker used to come back empty.
-static volatile int64_t wifi_reconnect_at = 0;     // ms, 0 = none pending
-static volatile int wifi_scan_phase = 0;           // 0 idle, 1 waiting for the radio, 2 scanning
+
+
+
+static volatile int64_t wifi_reconnect_at = 0;
+static volatile int wifi_scan_phase = 0;
 static int64_t wifi_scan_t0 = 0;
 static int wifi_scan_tries = 0;
 static int64_t ms_now(void) { return esp_timer_get_time() / 1000; }
@@ -1199,13 +1199,13 @@ static void wifi_apply(void)
     wifi_config_t wc = { 0 };
     strncpy((char *)wc.sta.ssid, wifi_cfg_ssid, sizeof(wc.sta.ssid) - 1);
     strncpy((char *)wc.sta.password, wifi_cfg_pass, sizeof(wc.sta.password) - 1);
-    wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;          // pick the strongest AP with that name
+    wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     wc.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     esp_wifi_disconnect();
     esp_wifi_set_config(WIFI_IF_STA, &wc);
     wifi_reconnect_at = ms_now() + 300;
 }
-// called from the UI: try a new network, keep the old one if it does not work within 20 s
+
 static void wifi_try_connect(const char *ssid, const char *pass)
 {
     strcpy(wifi_prev_ssid, wifi_cfg_ssid); strcpy(wifi_prev_pass, wifi_cfg_pass);
@@ -1223,9 +1223,9 @@ static void wifi_scan_start(void)
     wifi_scan_done = false;
     wifi_scanning = true;
     wifi_scan_phase = 1; wifi_scan_tries = 0; wifi_scan_t0 = ms_now();
-    wifi_reconnect_at = 0;                               // hold reconnects until the scan is done
+    wifi_reconnect_at = 0;
 }
-// main loop: reconnect timer, scan state machine, "try new network" timeout
+
 static void wifi_try_poll(void)
 {
     int64_t now = ms_now();
@@ -1234,7 +1234,7 @@ static void wifi_try_poll(void)
                                   .scan_time.active = { .min = 80, .max = 160 } };
         esp_err_t e = esp_wifi_scan_start(&sc, false);
         if (e == ESP_OK) { wifi_scan_phase = 2; wifi_scan_t0 = now; }
-        else if (++wifi_scan_tries < 12) {               // radio busy connecting: stop that, retry shortly
+        else if (++wifi_scan_tries < 12) {
             if (!wifi_conn) esp_wifi_disconnect();
             wifi_scan_t0 = now + 250;
         } else {
@@ -1242,7 +1242,7 @@ static void wifi_try_poll(void)
             wifi_scan_phase = 0; wifi_scanning = false; wifi_scan_done = true;
             if (!wifi_conn) wifi_reconnect_at = now + 500;
         }
-    } else if (wifi_scan_phase == 2 && now - wifi_scan_t0 > 10000) {   // lost SCAN_DONE
+    } else if (wifi_scan_phase == 2 && now - wifi_scan_t0 > 10000) {
         esp_wifi_scan_stop();
         wifi_scan_phase = 0; wifi_scanning = false; wifi_scan_done = true;
         if (!wifi_conn) wifi_reconnect_at = now + 500;
@@ -1273,7 +1273,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         wifi_reason = d ? d->reason : 0;
         if (wifi_conn) { wifi_drops++; wifi_last_drop = wifi_reason; }
         wifi_conn = false;
-        if (!wifi_scan_phase) wifi_reconnect_at = ms_now() + (wifi_try == 1 ? 500 : 4000);   // gap leaves room to scan
+        if (!wifi_scan_phase) wifi_reconnect_at = ms_now() + (wifi_try == 1 ? 500 : 4000);
     }
 }
 static void wifi_got_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -1309,20 +1309,20 @@ static void wifi_start(void)
         strcpy((char *)ac.ap.password, AP_PASS);
         ac.ap.authmode = WIFI_AUTH_WPA2_PSK;
         ac.ap.max_connection = 4;
-        ac.ap.channel = 1;                       // follows the router's channel once the station connects
+        ac.ap.channel = 1;
         ac.ap.pmf_cfg.required = false;
         esp_wifi_set_config(WIFI_IF_AP, &ac);
     }
     wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     wc.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
     esp_wifi_set_config(WIFI_IF_STA, &wc);
-    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);       // lower average current
+    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
     esp_wifi_start();
-    esp_wifi_set_max_tx_power(60);             // 15 dBm (from 20): smaller current spikes, plenty for -42 dBm
+    esp_wifi_set_max_tx_power(60);
     ESP_LOGI(TAG, "Wi-Fi started, connecting to %s", wifi_cfg_ssid);
 }
 
-// ================= HISTORY (NVS) =================
+
 static void hist_save(void)
 {
     nvs_handle_t h;
@@ -1341,7 +1341,7 @@ static void hist_load(void)
     if (nvs_get_i32(h, "head", &v) == ESP_OK && v >= 0 && v < HIST_SAMPLES) hist_head = v;
     if (nvs_get_i32(h, "count", &v) == ESP_OK && v >= 0 && v <= HIST_SAMPLES) hist_count = v;
     size_t sz = sizeof(hist);
-    // only trust head/count when the sample data itself came back, otherwise the charts show zeros
+
     if (nvs_get_blob(h, "data", hist, &sz) != ESP_OK || sz != sizeof(hist)) { hist_head = 0; hist_count = 0; }
     nvs_close(h);
 }
@@ -1357,7 +1357,7 @@ static void hist_add(float tF, float hum, float pInHg, int aqi, int smoke)
     hist_save();
 }
 
-// ================= TREND / PREDICTION =================
+
 static float slope(float *arr, int n, int idx)
 {
     if (n < 3) return 0;
@@ -1376,7 +1376,7 @@ static void trend_push(float tF, float hum, float pInHg)
     trend_idx = (trend_idx + 1) % TREND_WIN;
     if (trend_n < TREND_WIN) trend_n++;
 }
-// Early-warning system: looks at where readings are heading and warns before an alarm.
+
 static void predict_update(void)
 {
     predict_msg[0] = 0;
@@ -1386,7 +1386,7 @@ static void predict_update(void)
     if (!s_valid) return;
     float curT = C2F(s_temp), curH = s_hum;
     float dT = 0, dH = 0, dP = 0;
-    if (trend_n >= 10) {                       // samples are ~2 s apart -> x30 = per minute
+    if (trend_n >= 10) {
         dT = slope(trend_temp, trend_n, trend_idx) * 30.0f;
         dH = slope(trend_hum, trend_n, trend_idx) * 30.0f;
         dP = slope(trend_pres, trend_n, trend_idx) * 30.0f;
@@ -1401,15 +1401,15 @@ static void predict_update(void)
     if (dP < -0.02f) snprintf(predict_msg, sizeof(predict_msg), "Pressure dropping fast");
 }
 
-// variables defined further down (MQTT section), declared here for the UI
+
 static volatile bool mqtt_conn;
 static volatile uint32_t mqtt_pub_count;
 static volatile time_t mqtt_last_pub;
 static char hub_found[6][20];
 static volatile int hub_found_n, hub_scan_state, hub_scan_progress;
 
-// ================= NETWORK TESTS (Tools page) =================
-// One background task runs the selected test and writes a report the UI shows live.
+
+
 enum { NT_DHCP = 1, NT_DNS, NT_PING, NT_NET };
 EXT_RAM_BSS_ATTR static char nt_out[900];
 static volatile uint32_t nt_ver = 0;
@@ -1430,7 +1430,7 @@ static void nt_add(const char *fmt, ...)
 static void nt_copy(char *dst, size_t n) { taskENTER_CRITICAL(&nt_mux); strncpy(dst, nt_out, n - 1); dst[n - 1] = 0; taskEXIT_CRITICAL(&nt_mux); }
 static bool nt_have_ip(void) { if (wifi_conn) return true; nt_add("Not connected to Wi-Fi.\n"); return false; }
 
-// --- DHCP: show the lease, then release/renew and time how long the server takes ---
+
 static void nt_dhcp(void)
 {
     if (!nt_have_ip()) return;
@@ -1447,7 +1447,7 @@ static void nt_dhcp(void)
     nt_add("\nRenewing lease...\n");
     int64_t t0 = esp_timer_get_time();
     esp_netif_dhcpc_stop(wifi_netif);
-    wifi_conn = false;                                   // got_ip will set it again
+    wifi_conn = false;
     esp_netif_dhcpc_start(wifi_netif);
     while (!wifi_conn && esp_timer_get_time() - t0 < 15000000) vTaskDelay(pdMS_TO_TICKS(20));
     if (wifi_conn) {
@@ -1456,7 +1456,7 @@ static void nt_dhcp(void)
     } else nt_add("FAIL  no DHCP answer within 15 s\n");
 }
 
-// --- DNS: resolve a few well-known names through the configured server ---
+
 static void nt_dns(void)
 {
     if (!nt_have_ip()) return;
@@ -1480,7 +1480,7 @@ static void nt_dns(void)
     nt_add("\n");
 }
 
-// --- Ping: gateway, then two public resolvers ---
+
 typedef struct { int sent, recv; uint32_t min, max, sum; SemaphoreHandle_t done; } ping_res_t;
 static void ping_ok(esp_ping_handle_t h, void *a)
 {
@@ -1514,14 +1514,14 @@ static void nt_ping(void)
     nt_ping_one("Gateway", wifi_gw);
     nt_ping_one("Cloudflr", "1.1.1.1");
     nt_ping_one("Google", "8.8.8.8");
-    if (mqtt_uri[0]) {                                   // the hub, when one is set (strip mqtt:// and :port)
+    if (mqtt_uri[0]) {
         char h[64]; const char *u = strstr(mqtt_uri, "://"); strncpy(h, u ? u + 3 : mqtt_uri, sizeof(h) - 1); h[63] = 0;
         char *c = strchr(h, ':'); if (c) *c = 0;
         ip_addr_t t; if (ipaddr_aton(h, &t)) nt_ping_one("Hub", h);
     }
 }
 
-// --- Internet: captive-portal style check + clock sync ---
+
 static void nt_net(void)
 {
     if (!nt_have_ip()) return;
@@ -1561,14 +1561,14 @@ static void net_test_start(int which)
 }
 #define UI_BIG_ALLOC(n) heap_caps_malloc((n), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
 
-// ================= E-MAIL ALERTS (SMTP over TLS, port 465 - Gmail by default) =================
-// Gmail needs an App Password (Google Account > Security > 2-Step Verification > App passwords),
-// not the normal account password. Jobs are queued and sent by a background task with retries.
-typedef struct { uint8_t on, level, resolved, ver; } em_cfg_t;     // level 1 = warnings + critical, 2 = critical only
+
+
+
+typedef struct { uint8_t on, level, resolved, ver; } em_cfg_t;
 static em_cfg_t em_cfg = { 1, 1, 1, 1 };
 static char em_user[64] = "", em_pass[40] = "", em_to[64] = "", em_host[48] = "smtp.gmail.com";
 static int em_port = 465;
-static volatile int em_state = 0;                     // 0 idle, 1 sending, 2 last ok, 3 last failed
+static volatile int em_state = 0;
 static char em_last_err[72] = "", em_last_subj[100] = "";
 static volatile uint32_t em_sent = 0, em_failed = 0;
 static volatile uint32_t em_last_time = 0;
@@ -1603,7 +1603,7 @@ static void email_save(void)
     nvs_set_u32(h, "sent", em_sent);
     nvs_commit(h); nvs_close(h);
 }
-// app passwords are shown as "abcd efgh ijkl mnop": keep only the letters
+
 static void email_set_pass(const char *p)
 {
     int o = 0;
@@ -1625,7 +1625,7 @@ static bool email_enqueue(const char *subj, const char *body)
     return true;
 }
 static char smtp_buf[600];
-static int smtp_reply(esp_tls_t *t)                      // returns the final 3-digit code, -1 on error
+static int smtp_reply(esp_tls_t *t)
 {
     int len = 0;
     while (1) {
@@ -1638,7 +1638,7 @@ static int smtp_reply(esp_tls_t *t)                      // returns the final 3-
             if (eol - line >= 3 && (eol - line == 3 || line[3] == ' ')) return atoi(line);
             line = eol + 2;
         }
-        int keep = len - (int)(line - smtp_buf);           // keep the unfinished line
+        int keep = len - (int)(line - smtp_buf);
         memmove(smtp_buf, line, keep); len = keep; smtp_buf[len] = 0;
         if (len >= (int)sizeof(smtp_buf) - 1) len = 0;
     }
@@ -1696,7 +1696,7 @@ static bool smtp_send(const em_job_t *j)
                          "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nX-Priority: %s\r\n\r\n",
                          NODE_ID, em_user, em_to, j->subj, d, strstr(j->subj, "CRITICAL") ? "1" : "3");
         if (!smtp_write(t, hdr, n)) { snprintf(em_last_err, sizeof(em_last_err), "send failed"); goto out; }
-        // body: SMTP needs a leading '.' on any line that starts with '.'
+
         const char *p = j->body;
         while (*p) {
             const char *e = strstr(p, "\r\n");
@@ -1722,12 +1722,12 @@ static void email_task(void *a)
         if (xQueueReceive(em_q, &j, portMAX_DELAY) != pdTRUE) continue;
         bool ok = false;
         for (int attempt = 0; attempt < 4 && !ok; attempt++) {
-            for (int w = 0; !wifi_conn && w < 600; w++) vTaskDelay(pdMS_TO_TICKS(1000));   // wait for Wi-Fi (10 min)
+            for (int w = 0; !wifi_conn && w < 600; w++) vTaskDelay(pdMS_TO_TICKS(1000));
             em_state = 1;
             ok = smtp_send(j);
             if (!ok) {
                 ESP_LOGW(TAG, "e-mail attempt %d failed: %s", attempt + 1, em_last_err);
-                if (strstr(em_last_err, "App Password") || strstr(em_last_err, "refused")) break;   // retrying will not help
+                if (strstr(em_last_err, "App Password") || strstr(em_last_err, "refused")) break;
                 vTaskDelay(pdMS_TO_TICKS(30000 * (attempt + 1)));
             }
         }
@@ -1745,7 +1745,7 @@ static void email_start(void)
     xTaskCreatePinnedToCore(email_task, "email", 8192, NULL, 2, NULL, 0);
 }
 #include "alerts.inc"
-// I2C scan for the Tools page (runs in its own task, the bus scan takes ~1 s)
+
 static char i2c_scan_out[512];
 static volatile bool i2c_scan_busy = false, i2c_scan_ready = false;
 static void i2c_scan_task(void *a) { (void)a; board_scan(i2c_scan_out, sizeof(i2c_scan_out)); i2c_scan_ready = true; i2c_scan_busy = false; vTaskDelete(NULL); }
@@ -1758,7 +1758,7 @@ static void i2c_scan_start(void)
 #include "ui_v6.inc"
 #include "lock_ui.inc"
 
-// ---- touch calibration: tap two gold crosses (top-left, bottom-right) ----
+
 static lv_obj_t *cal_ov = NULL, *cal_cross = NULL, *cal_msg = NULL, *cal_dbg = NULL;
 static int64_t cal_t0 = 0;
 static uint16_t cal_raw[2][2];
@@ -1800,7 +1800,7 @@ static void start_calibration(void)
     cal_place_cross();
     lv_disp_trig_activity(NULL);
 }
-// called from the main loop while calibrating
+
 static void cal_poll(void)
 {
     static uint32_t sx = 0, sy = 0, n = 0;
@@ -1818,9 +1818,9 @@ static void cal_poll(void)
         lv_label_set_text(cal_dbg, b);
         ESP_LOGI(TAG, "touch raw: %s", b);
     }
-    if (n == 0 && !down && now - cal_t0 > (tp_perm_locked ? 60000 : 120000)) {           // nobody managed to calibrate: don't trap the UI
+    if (n == 0 && !down && now - cal_t0 > (tp_perm_locked ? 60000 : 120000)) {
         ESP_LOGW(TAG, "touch calibration timed out - check T_CS/T_DO/T_DIN/T_CLK/T_IRQ wiring");
-        if (!tcal.valid) {                                   // typical 4\" XPT2046 landscape values (not saved)
+        if (!tcal.valid) {
             tcal.ax = 3700; tcal.ay = 300; tcal.bx = 400; tcal.by = 3750; tcal.swap = 1; tcal.rot = cfg.rot180; tcal.valid = 1;
         }
         cal_step = -1;
@@ -1834,12 +1834,12 @@ static void cal_poll(void)
     }
     if (!down) return;
     down = false;
-    if (n < 5) { sx = sy = n = 0; return; }          // too short, ignore
+    if (n < 5) { sx = sy = n = 0; return; }
     cal_raw[cal_step][0] = sx / n; cal_raw[cal_step][1] = sy / n;
     sx = sy = n = 0;
     board_beep_force(1, 40, 0);
     if (++cal_step < 2) { cal_place_cross(); return; }
-    // the raw axis that moves more between the two points is the screen's long (x) axis
+
     int dx = abs((int)cal_raw[1][0] - (int)cal_raw[0][0]);
     int dy = abs((int)cal_raw[1][1] - (int)cal_raw[0][1]);
     tcal.ax = cal_raw[0][0]; tcal.ay = cal_raw[0][1];
@@ -1848,7 +1848,7 @@ static void cal_poll(void)
     tcal.rot = cfg.rot180;
     tcal.valid = (dx > 200 || dy > 200);
     ESP_LOGI(TAG, "touch cal A=(%u,%u) B=(%u,%u) swap=%d valid=%d", tcal.ax, tcal.ay, tcal.bx, tcal.by, tcal.swap, tcal.valid);
-    if (!tcal.valid) {                                  // both taps landed in the same place: start over
+    if (!tcal.valid) {
         cal_step = 0; cal_place_cross();
         lv_label_set_text(cal_msg, "Try again:\npress the cross exactly");
         return;
@@ -1859,7 +1859,7 @@ static void cal_poll(void)
     PLAY(TUNE_UNMUTE, true);
 }
 
-// ================= STATUS TEXT HELPERS =================
+
 static const char *temp_status(float c)
 {
     if (c < 5) return "Cold";
@@ -1883,8 +1883,8 @@ static const char *pres_status(float hpa)
     if (hpa < 1023) return "Normal";
     return "High / Clear";
 }
-static int air_index(float kohm) { (void)kohm; return s_aq; }   // calibrated score from the sensor task
-// Bosch IAQ bands (0-500, lower = cleaner)
+static int air_index(float kohm) { (void)kohm; return s_aq; }
+
 static const char *iaq_status(float iaq)
 {
     if (iaq <= 50) return "Excellent";
@@ -1923,23 +1923,23 @@ static const char *smoke_state_str(void)
 {
     switch (smoke_state) {
     case SMOKE_WARMING: return "Warming up";
-    case SMOKE_OK: return smoke_alarm ? "SMOKE DETECTED" : "Clear";     // qualitative: yes / no
+    case SMOKE_OK: return smoke_alarm ? "SMOKE DETECTED" : "Clear";
     default: return "Not connected";
     }
 }
 
-// ================= WEB SERVER (HTTP + WebSocket) =================
+
 static void build_json(char *out, size_t cap, bool for_hub)
 {
     time_t now = time(NULL);
     long up = (long)((esp_timer_get_time() - g_boot_us) / 1000000);
     int o = snprintf(out, cap, "{\"node\":\"" NODE_ID "\",\"fw\":\"" FW_VERSION "\",");
-    // Dashboard: missing readings are left out. Hub: keys always present (null when missing).
+
     if (s_valid)
         o += snprintf(out + o, cap - o, "\"temp\":%.1f,\"hum\":%.0f,\"pres\":%.2f,", C2F(s_temp), s_hum, hpa2inHg(s_pres));
     else if (for_hub) o += snprintf(out + o, cap - o, "\"temp\":null,\"hum\":null,\"pres\":null,");
     bool smoke_now = smoke_state == SMOKE_OK && smoke_alarm;
-    if (smoke_now) o += snprintf(out + o, cap - o,                 // smoke: air is poor, no IAQ number
+    if (smoke_now) o += snprintf(out + o, cap - o,
         "\"gas\":null,\"iaq\":null,\"iaq_acc\":null,\"eco2\":null,\"bvoc\":null,\"air\":\"poor_smoke\",");
     else if (s_valid && s_gas_valid) o += snprintf(out + o, cap - o,
         "\"gas\":%d,\"iaq\":%.0f,\"iaq_raw\":%.0f,\"iaq_acc\":%d,\"siaq\":%.0f,\"eco2\":%.0f,\"bvoc\":%.2f,\"gas_kohm\":%.1f,",
@@ -2077,7 +2077,7 @@ static esp_err_t settings_set_handler(httpd_req_t *req)
     if (hub_changed) mqtt_restart = true;
     return settings_get_handler(req);
 }
-// browser sends "p <id> <last_rtt_ms>" every 2 s; the node answers {"pong":id} straight away
+
 static esp_err_t ws_handler(httpd_req_t *req)
 {
     if (req->method == HTTP_GET) { g_ws_fd = httpd_req_to_sockfd(req); return ESP_OK; }
@@ -2089,7 +2089,7 @@ static esp_err_t ws_handler(httpd_req_t *req)
     f.payload = buf;
     if (httpd_ws_recv_frame(req, &f, f.len) != ESP_OK) return ESP_OK;
     buf[f.len] = 0;
-    g_ws_fd = httpd_req_to_sockfd(req);                 // the page that is talking gets the live pushes
+    g_ws_fd = httpd_req_to_sockfd(req);
     if (buf[0] == 'p') {
         unsigned id = 0, last = 0;
         sscanf((char *)buf + 1, "%u %u", &id, &last);
@@ -2110,7 +2110,7 @@ static void ws_push(void)
     if (httpd_ws_send_frame_async(g_httpd, g_ws_fd, &f) != ESP_OK) g_ws_fd = -1;
 }
 static void ws_push_work(void *a) { (void)a; ws_push(); }
-// queue the push onto the web server task: frames are never sent from two tasks at once
+
 static void ws_timer_cb(void *a) { (void)a; if (g_httpd && g_ws_fd >= 0) httpd_queue_work(g_httpd, ws_push_work, NULL); }
 static esp_err_t history_handler(httpd_req_t *req)
 {
@@ -2126,7 +2126,7 @@ static esp_err_t history_handler(httpd_req_t *req)
     httpd_resp_sendstr_chunk(req, "],\"a\":[");
     for (int i = 0; i < n; i++) {
         int j = (start + i) % HIST_SAMPLES;
-        if (hist[j].a < 0) snprintf(num, sizeof(num), "%snull", i ? "," : "");    // no IAQ while smoke was present
+        if (hist[j].a < 0) snprintf(num, sizeof(num), "%snull", i ? "," : "");
         else snprintf(num, sizeof(num), "%s%d", i ? "," : "", hist[j].a);
         httpd_resp_sendstr_chunk(req, num);
     }
@@ -2142,8 +2142,8 @@ static esp_err_t history_handler(httpd_req_t *req)
     httpd_resp_sendstr_chunk(req, NULL);
     return ESP_OK;
 }
-// /api/email            -> status
-// /api/email?user=&pass=&to=&on=1&level=1&resolved=1&host=&port=&test=1  -> change settings / send a test
+
+
 static esp_err_t email_handler(httpd_req_t *req)
 {
     char q[400], v[100];
@@ -2169,11 +2169,11 @@ static esp_err_t email_handler(httpd_req_t *req)
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, j);
 }
-// ---------- web app APIs ----------
-// requests from the web page that must run in the main (LVGL) loop
-static volatile int web_cmd = 0;                 // 1 clear warnings log, 2 restart, 3 join Wi-Fi, 4 touch calibration
+
+
+static volatile int web_cmd = 0;
 static char web_join_ssid[33], web_join_pass[65];
-static int json_esc(char *o, size_t n, const char *s)   // JSON string body (no quotes)
+static int json_esc(char *o, size_t n, const char *s)
 {
     size_t k = 0;
     for (; *s && k + 7 < n; s++) {
@@ -2188,7 +2188,7 @@ static int json_esc(char *o, size_t n, const char *s)   // JSON string body (no 
     return (int)k;
 }
 static void send_json(httpd_req_t *req, const char *j) { httpd_resp_set_type(req, "application/json"); httpd_resp_set_hdr(req, "Cache-Control", "no-store"); httpd_resp_sendstr(req, j); }
-// everything the dashboard needs beyond /api/status
+
 static esp_err_t info_handler(httpd_req_t *req)
 {
     EXT_RAM_BSS_ATTR static char j[4096];
@@ -2200,7 +2200,7 @@ static esp_err_t info_handler(httpd_req_t *req)
     json_esc(du, sizeof(du), em_user); json_esc(dt, sizeof(dt), em_to);
     json_esc(le, sizeof(le), em_last_err); json_esc(ls, sizeof(ls), em_last_subj); json_esc(uri, sizeof(uri), mqtt_uri);
     long since = wifi_conn ? (long)((esp_timer_get_time() / 1000 - wifi_since) / 1000) : 0;
-    char admins[40] = "";                         // "Admin 1, Admin 3"
+    char admins[40] = "";
     for (int s = 0; s < FACE_SLOTS; s++) if (face_slot_used(s)) { size_t l = strlen(admins); snprintf(admins + l, sizeof(admins) - l, "%s%s", l ? ", " : "", face_slot_name(s)); }
     snprintf(j, sizeof(j),
         "{\"wifi\":{\"conn\":%s,\"ssid\":\"%s\",\"saved\":\"%s\",\"rssi\":%d,\"chan\":%d,\"auth\":\"%s\",\"phy\":\"%s\",\"ip\":\"%s\","
@@ -2238,7 +2238,7 @@ static esp_err_t info_handler(httpd_req_t *req)
     send_json(req, j);
     return ESP_OK;
 }
-// warning log + maintenance analysis
+
 static esp_err_t events_handler(httpd_req_t *req)
 {
     httpd_resp_set_type(req, "application/json");
@@ -2270,7 +2270,7 @@ static esp_err_t events_handler(httpd_req_t *req)
     httpd_resp_sendstr_chunk(req, b);
     return httpd_resp_sendstr_chunk(req, NULL);
 }
-// the static text for every warning type (what to check / fix / when to step in)
+
 static esp_err_t evinfo_handler(httpd_req_t *req)
 {
     httpd_resp_set_type(req, "application/json");
@@ -2284,7 +2284,7 @@ static esp_err_t evinfo_handler(httpd_req_t *req)
     httpd_resp_sendstr_chunk(req, "]");
     return httpd_resp_sendstr_chunk(req, NULL);
 }
-// /api/net?run=dhcp|dns|ping|net  -> start a test;  /api/net -> progress + report
+
 static esp_err_t net_handler(httpd_req_t *req)
 {
     char q[64], v[16];
@@ -2301,7 +2301,7 @@ static esp_err_t net_handler(httpd_req_t *req)
     send_json(req, j);
     return ESP_OK;
 }
-// /api/scan?start=1 -> Wi-Fi scan;  /api/scan -> results
+
 static esp_err_t scan_handler(httpd_req_t *req)
 {
     char q[32], v[8];
@@ -2319,7 +2319,7 @@ static esp_err_t scan_handler(httpd_req_t *req)
     httpd_resp_sendstr_chunk(req, "]}");
     return httpd_resp_sendstr_chunk(req, NULL);
 }
-// /api/i2c?start=1 -> bus scan;  /api/i2c -> result
+
 static esp_err_t i2c_handler(httpd_req_t *req)
 {
     char q[32], v[8];
@@ -2331,7 +2331,7 @@ static esp_err_t i2c_handler(httpd_req_t *req)
     send_json(req, j);
     return ESP_OK;
 }
-// /api/cmd?do=clear_events|restart|iaq_reset|touchcal|join&ssid=&pass=
+
 static esp_err_t cmd_handler(httpd_req_t *req)
 {
     char q[240], v[100];
@@ -2339,7 +2339,7 @@ static esp_err_t cmd_handler(httpd_req_t *req)
     if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK && httpd_query_key_value(q, "do", v, sizeof(v)) == ESP_OK) {
         if (!strcmp(v, "clear_events")) { web_cmd = 1; res = "{\"ok\":true}"; }
         else if (!strcmp(v, "restart")) { web_cmd = 2; res = "{\"ok\":true}"; }
-        else if (!strcmp(v, "iaq_reset")) { bsec_state_clear(); web_cmd = 2; res = "{\"ok\":true}"; }   // relearn air baseline, restart
+        else if (!strcmp(v, "iaq_reset")) { bsec_state_clear(); web_cmd = 2; res = "{\"ok\":true}"; }
         else if (!strcmp(v, "touchcal")) { web_cmd = 4; res = "{\"ok\":true}"; }
         else if (!strcmp(v, "join") && httpd_query_key_value(q, "ssid", v, sizeof(v)) == ESP_OK) {
             url_decode(v); strncpy(web_join_ssid, v, sizeof(web_join_ssid) - 1); web_join_ssid[32] = 0;
@@ -2351,7 +2351,7 @@ static esp_err_t cmd_handler(httpd_req_t *req)
     send_json(req, res);
     return ESP_OK;
 }
-// /cam.jpg            -> one JPEG frame from the OV5640 (?q=10-95, default 80)
+
 static esp_err_t cam_jpg_handler(httpd_req_t *req)
 {
     char q[32], v[8]; int qual = 80;
@@ -2370,7 +2370,7 @@ static esp_err_t cam_jpg_handler(httpd_req_t *req)
     free(jpg);
     return r;
 }
-// /api/cam            -> status;  ?mirror=0|1&flip=0|1 changes orientation (testing, not saved)
+
 static esp_err_t cam_api_handler(httpd_req_t *req)
 {
     char q[48], v[4];
@@ -2429,7 +2429,7 @@ static void start_time_sync(void)
     esp_sntp_init();
 }
 
-// ================= WEATHER =================
+
 static bool json_num(const char *js, const char *key, int *out)
 {
     const char *p = strstr(js, key); if (!p) return false;
@@ -2492,14 +2492,14 @@ static void weather_task(void *a)
     vTaskDelay(pdMS_TO_TICKS(8000));
     while (1) {
         weather_fetch_once();
-        // every 10 min, sooner while it has never succeeded or a new key was entered
+
         int wait = wx_valid ? 600 : 60;
         for (int i = 0; i < wait && !wx_refetch; i++) vTaskDelay(pdMS_TO_TICKS(1000));
         wx_refetch = false;
     }
 }
 
-// ================= MQTT (report to hub) =================
+
 static esp_mqtt_client_handle_t mqtt_client;
 static volatile bool mqtt_conn = false;
 static volatile uint32_t mqtt_pub_count = 0;
@@ -2513,7 +2513,7 @@ static mq_pend_t mq_pend[12];
 static void mqtt_event_handler(void *args, esp_event_base_t base, int32_t id, void *data)
 {
     (void)args; (void)base;
-    if (id == MQTT_EVENT_PUBLISHED && data) {           // broker acknowledged one of our readings
+    if (id == MQTT_EVENT_PUBLISHED && data) {
         int mid = ((esp_mqtt_event_handle_t)data)->msg_id;
         int64_t now = esp_timer_get_time();
         for (int i = 0; i < 12; i++) if (mq_pend[i].id == mid && mq_pend[i].t) {
@@ -2543,7 +2543,7 @@ static void mqtt_start(void)
     static char uri[110];
     if (!mqtt_uri[0]) { ESP_LOGI(TAG, "hub (MQTT) not set - enter the Pi address on the web dashboard"); return; }
     if (strstr(mqtt_uri, "://")) snprintf(uri, sizeof(uri), "%s", mqtt_uri);
-    else snprintf(uri, sizeof(uri), "mqtt://%s", mqtt_uri);            // "192.168.1.50" or "192.168.1.50:1883"
+    else snprintf(uri, sizeof(uri), "mqtt://%s", mqtt_uri);
     esp_mqtt_client_config_t c = {
         .broker.address.uri = uri,
         .session.keepalive = 15,
@@ -2565,9 +2565,9 @@ static void mqtt_timer_cb(void *a)
     EXT_RAM_BSS_ATTR static char json[2304];
     build_json(json, sizeof(json), true);
     int64_t now = esp_timer_get_time();
-    for (int i = 0; i < 12; i++)                        // no PUBACK within 10 s = lost
+    for (int i = 0; i < 12; i++)
         if (mq_pend[i].t && now - mq_pend[i].t > 10000000) { mq_pend[i].t = 0; mq_pend[i].id = 0; lat_hub.lost++; }
-    // QoS 1 so the broker acknowledges every reading; queued, so the timer task never blocks on the network
+
     int mid = esp_mqtt_client_enqueue(mqtt_client, MQTT_TOPIC, json, 0, 1, 0, true);
     if (mid > 0) {
         int slot = 0;
@@ -2577,9 +2577,9 @@ static void mqtt_timer_cb(void *a)
     }
 }
 
-// ---- hub finder: look for an open MQTT port (1883) on this Wi-Fi subnet ----
+
 static char hub_found[6][20];
-static volatile int hub_found_n = 0, hub_scan_state = 0, hub_scan_progress = 0;   // state 0 idle 1 busy 2 done
+static volatile int hub_found_n = 0, hub_scan_state = 0, hub_scan_progress = 0;
 static void hub_find_task(void *a)
 {
     (void)a;
@@ -2631,7 +2631,7 @@ static void hub_find_start(void)
     xTaskCreatePinnedToCore(hub_find_task, "hubfind", 4096, NULL, 2, NULL, 0);
 }
 
-// ================= ALERTS -> BUZZER =================
+
 static void alert_check(void)
 {
     static int64_t last_alarm = 0, last_warn = 0;
@@ -2651,8 +2651,8 @@ static void alert_check(void)
     static const char *names[] = { "", "ALARM: SMOKE", "ALARM: MULTIPLE", "ALARM: TEMPERATURE", "ALARM: HUMIDITY", "ALARM: AIR QUALITY" };
     snprintf(alarm_msg, sizeof(alarm_msg), "%s", names[code]);
     if (code) {
-        lv_disp_trig_activity(NULL);                            // wake the screen
-        int64_t every = code == 1 ? 5000 : 60000;               // smoke repeats every 5 s, others every minute
+        lv_disp_trig_activity(NULL);
+        int64_t every = code == 1 ? 5000 : 60000;
         if (code != last_code || now - last_alarm >= every) {
             switch (code) {
             case 1: PLAY(BEEP_SMOKE, false); break;
@@ -2663,7 +2663,7 @@ static void alert_check(void)
             }
             last_alarm = now;
         }
-    } else if (predict_msg[0]) {                                // early warning: one chirp, again every 10 min
+    } else if (predict_msg[0]) {
         if (strcmp(predict_msg, last_pred) != 0 || now - last_warn >= 600000) {
             PLAY(BEEP_WARN, false);
             last_warn = now;
@@ -2673,7 +2673,7 @@ static void alert_check(void)
     last_code = code;
 }
 
-// ================= MAIN =================
+
 static void ui_refresh(void)
 {
     if (s_valid) {
@@ -2691,26 +2691,26 @@ void app_main(void)
     g_boot_us = esp_timer_get_time();
     ESP_LOGI(TAG, "SENTRY node " NODE_ID " fw " FW_VERSION " - reset reason %d", esp_reset_reason());
     if (esp_reset_reason() == ESP_RST_BROWNOUT) ESP_LOGW(TAG, "previous reset was a BROWNOUT - check the 3.3 V supply");
-    esp_log_level_set("i2c.master", ESP_LOG_NONE);   // probes for missing devices are expected
+    esp_log_level_set("i2c.master", ESP_LOG_NONE);
 
     esp_netif_init();
     esp_event_loop_create_default();
     esp_err_t nvs = nvs_flash_init();
     if (nvs == ESP_ERR_NVS_NO_FREE_PAGES || nvs == ESP_ERR_NVS_NEW_VERSION_FOUND) { nvs_flash_erase(); nvs_flash_init(); }
-    for (int i = 0; i < HIST_SAMPLES; i++) hist_s[i] = -1;   // samples from before v7.0 have no smoke
+    for (int i = 0; i < HIST_SAMPLES; i++) hist_s[i] = -1;
     hist_load();
     owm_key_load();
     settings_load();
 
-    // 1) I2C root bus -> mux -> expander (LCD reset + backlight live on the expander)
+
     board_i2c_init();
     board_mcp_init();
     board_scan(NULL, 0);
     board_io_start();
     board_set_mute(!cfg.buzzer_on);
-    PLAY(TUNE_BOOT, false);                // startup tune (silent when muted)
+    PLAY(TUNE_BOOT, false);
 
-    // 2) display
+
     gpio_config_t io = { .mode = GPIO_MODE_OUTPUT, .pin_bit_mask = (1ULL << LCD_CS) | (1ULL << LCD_DC) };
     gpio_config(&io); cs(1);
     spi_bus_config_t bus = { .sclk_io_num = LCD_SCLK, .mosi_io_num = LCD_MOSI, .miso_io_num = -1,
@@ -2724,7 +2724,7 @@ void app_main(void)
     lcd_fill(0x0000);
     board_backlight(true);
 
-    // 3) LVGL
+
     lv_init();
     const esp_timer_create_args_t targs = { .callback = &lv_tick_task, .name = "lv_tick" };
     esp_timer_handle_t th; esp_timer_create(&targs, &th); esp_timer_start_periodic(th, 1000);
@@ -2733,7 +2733,7 @@ void app_main(void)
     ddrv.hor_res = H_RES; ddrv.ver_res = V_RES; ddrv.flush_cb = flush_cb; ddrv.draw_buf = &draw_buf;
     lv_disp_drv_register(&ddrv);
 
-    // 4) touch (XPT2046 on the reused header pins)
+
     touch_init();
     gpio_config_t bt = { .mode = GPIO_MODE_INPUT, .pin_bit_mask = 1ULL << GPIO_NUM_0, .pull_up_en = GPIO_PULLUP_ENABLE };
     gpio_config(&bt);
@@ -2741,15 +2741,15 @@ void app_main(void)
     idrv.type = LV_INDEV_TYPE_POINTER; idrv.read_cb = touch_cb;
     lv_indev_drv_register(&idrv);
 
-    // 5) UI: home dashboard, 5 sensor pages, ethernet, switch, wi-fi, hub, settings, system
+
     ev_load();
     email_start();
-    ui_build();                                  // knight splash, then the dashboard
-    lock_init();                                 // face unlock: locks at power-up once a face is enrolled
-    if (!tcal_saved) start_calibration();         // only when no calibration is stored (fresh flash / erased NVS)
+    ui_build();
+    lock_init();
+    if (!tcal_saved) start_calibration();
     lv_timer_handler();
 
-    // 6) sensors, network, services
+
     board_adc_init();
     xTaskCreatePinnedToCore(sensor_task, "sensor", 8192, NULL, 4, NULL, 1);
     wifi_start();
@@ -2770,13 +2770,13 @@ void app_main(void)
     while (1) {
         lv_timer_handler();
         int64_t now = esp_timer_get_time() / 1000;
-        if (settings_dirty) {                       // change came from the web page
+        if (settings_dirty) {
             settings_dirty = false;
             apply_units();
             settings_ui_sync();
         }
         if (mqtt_restart) { mqtt_restart = false; mqtt_stop(); mqtt_start(); }
-        if (web_cmd) {                              // requests from the web app
+        if (web_cmd) {
             int c = web_cmd; web_cmd = 0;
             if (c == 1) ev_clear_log();
             else if (c == 2) { vTaskDelay(pdMS_TO_TICKS(300)); esp_restart(); }
@@ -2785,7 +2785,7 @@ void app_main(void)
         }
         if (swipe_req) { int d = swipe_req; swipe_req = 0; ui_swipe(d); lv_disp_trig_activity(NULL); }
         if (cal_step >= 0) { static int64_t lc = 0; if (now - lc >= 20) { lc = now; cal_poll(); } }
-        {   // hold the BOOT button 3 s: touch calibration (rescue if touch is ever badly off)
+        {
             static int64_t boot_t0 = 0;
             if (gpio_get_level(GPIO_NUM_0) == 0) {
                 if (!boot_t0) boot_t0 = now;
@@ -2794,7 +2794,7 @@ void app_main(void)
         }
         wifi_try_poll();
         wifi_picker_poll();
-        // screen sleep: backlight off after inactivity, any touch (or an alarm) wakes it
+
         uint32_t idle = lv_disp_get_inactive_time(NULL);
         if (cfg.sleep_min && !screen_asleep && idle > (uint32_t)cfg.sleep_min * 60000u) { board_backlight(false); screen_asleep = true; }
         else if (screen_asleep && (idle < 1000 || !cfg.sleep_min)) { board_backlight(true); screen_asleep = false; }

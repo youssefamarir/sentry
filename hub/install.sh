@@ -1,5 +1,5 @@
 #!/bin/bash
-# SENTRY Hub - one-shot installer for Raspberry Pi OS (user: environmentalhub)
+
 set -e
 echo "==> SENTRY Hub installer"
 

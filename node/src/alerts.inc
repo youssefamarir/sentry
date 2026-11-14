@@ -1,10 +1,10 @@
-// ================= WARNINGS ENGINE =================
-// Included from main.c (before the UI). Watches the readings and the node's own health,
-// keeps a time-stamped event log (NVS), works out recurring problems for preventive
-// maintenance, and hands new issues to the screen (toast), MQTT and e-mail.
-//
-// Each issue type has: raise condition + debounce, clear condition + debounce, severity,
-// and plain-language "what to check / how to fix / when to step in" text.
+
+
+
+
+
+
+
 
 enum { SEV_INFO = 0, SEV_WARN, SEV_CRIT };
 static const char *SEV_NAME[3] = { "INFO", "WARNING", "CRITICAL" };
@@ -15,13 +15,13 @@ typedef enum {
 } ev_type_t;
 
 typedef struct {
-    const char *key;      // short id for MQTT / web
+    const char *key;
     const char *title;
-    const char *check;    // what to look at
-    const char *fix;      // how to fix it
-    const char *when;     // when a person should step in
-    uint8_t low_worse;    // peak = lowest value instead of highest
-    uint8_t oneshot;      // momentary event (auto-clears after 10 min)
+    const char *check;
+    const char *fix;
+    const char *when;
+    uint8_t low_worse;
+    uint8_t oneshot;
 } ev_info_t;
 
 static const ev_info_t EVI[EV_COUNT] = {
@@ -96,27 +96,27 @@ static const ev_info_t EVI[EV_COUNT] = {
         "Every time it happens more than once.", 1, 0 },
 };
 
-// ---- event log ----
+
 typedef struct { uint32_t t, t_clr; float val, peak; uint8_t type, sev, flags, pad; } ev_t;
-#define EVF_SYNC    0x01   // t is a real clock time (else seconds since boot)
+#define EVF_SYNC    0x01
 #define EVF_CLEARED 0x02
-#define EVF_CSYNC   0x04   // t_clr is a real clock time
+#define EVF_CSYNC   0x04
 #define EVF_MAILED  0x08
 #define EV_LOG_N 40
 #define EV_REC_N 10
 static ev_t ev_log[EV_LOG_N];
-static int ev_head = 0, ev_n = 0;                    // ev_head = next slot to write
-static volatile uint32_t ev_ver = 1;                 // bumps on every change
-static uint32_t ev_rec[EV_COUNT][EV_REC_N];          // last occurrence times per type (clock time), for maintenance
+static int ev_head = 0, ev_n = 0;
+static volatile uint32_t ev_ver = 1;
+static uint32_t ev_rec[EV_COUNT][EV_REC_N];
 static uint16_t ev_total[EV_COUNT];
-static uint32_t cal_ts = 0;                          // when the sensors were last calibrated (clock time)
+static uint32_t cal_ts = 0;
 typedef struct { int8_t on; int8_t slot; int64_t cond_since, clr_since, raised_ms; } ev_act_t;
 static ev_act_t ev_act[EV_COUNT];
 static int64_t ev_last_mail_ms[EV_COUNT];
 static bool ev_dirty = false;
 static int64_t ev_dirty_ms = 0;
 
-static void ui_ev_notify(int slot);                  // UI: toast (defined in ui_v6.inc)
+static void ui_ev_notify(int slot);
 static bool email_enqueue(const char *subj, const char *body);
 static bool email_ready(void);
 static bool email_on_for(int sev);
@@ -154,7 +154,7 @@ static void ev_load(void)
     sz = sizeof(ev_total); if (nvs_get_blob(h, "tot", ev_total, &sz) != ESP_OK || sz != sizeof(ev_total)) memset(ev_total, 0, sizeof(ev_total));
     nvs_get_u32(h, "cal", &cal_ts);
     nvs_close(h);
-    // anything still "active" from before the restart is closed now (it will be raised again if still true)
+
     for (int i = 0; i < ev_n; i++) {
         ev_t *e = &ev_log[(ev_head - 1 - i + EV_LOG_N) % EV_LOG_N];
         if (!(e->flags & EVF_CLEARED)) { e->flags |= EVF_CLEARED; e->t_clr = 0; }
@@ -168,10 +168,10 @@ static void ev_clear_log(void)
     for (int i = 0; i < EV_COUNT; i++) { ev_act[i].on = 0; ev_act[i].slot = -1; }
     ev_mark(true);
 }
-static ev_t *ev_get(int k) { return k >= 0 && k < ev_n ? &ev_log[(ev_head - 1 - k + EV_LOG_N) % EV_LOG_N] : NULL; }   // 0 = newest
+static ev_t *ev_get(int k) { return k >= 0 && k < ev_n ? &ev_log[(ev_head - 1 - k + EV_LOG_N) % EV_LOG_N] : NULL; }
 static ev_t *ev_slot(int slot) { return slot >= 0 && slot < EV_LOG_N ? &ev_log[slot] : NULL; }
 
-// how many times this type happened in the last `secs` seconds (clock-timed events only)
+
 static int ev_recent(int ty, uint32_t secs)
 {
     if (!clock_ok()) return 0;
@@ -179,7 +179,7 @@ static int ev_recent(int ty, uint32_t secs)
     for (int i = 0; i < EV_REC_N; i++) if (ev_rec[ty][i] && now - ev_rec[ty][i] <= secs) n++;
     return n;
 }
-// hour of day this type usually happens at (-1 if no pattern): 3+ of the recent ones within the same 2-hour window
+
 static int ev_usual_hour(int ty)
 {
     int cnt[24] = { 0 }, best = -1, bn = 0;
@@ -192,7 +192,7 @@ static int ev_usual_hour(int ty)
     return bn >= 3 ? best : -1;
 }
 
-// ---- formatting ----
+
 static void ev_fmt_time(uint32_t t, bool sync, char *b, size_t n)
 {
     if (!t) { snprintf(b, n, "before restart"); return; }
@@ -200,7 +200,7 @@ static void ev_fmt_time(uint32_t t, bool sync, char *b, size_t n)
     time_t tt = t, now = time(NULL); struct tm tm, tn; localtime_r(&tt, &tm); localtime_r(&now, &tn);
     if (tm.tm_yday == tn.tm_yday && tm.tm_year == tn.tm_year) strftime(b, n, "%I:%M %p", &tm);
     else strftime(b, n, "%b %d %I:%M %p", &tm);
-    if (b[0] == '0') memmove(b, b + 1, strlen(b));                  // 02:41 PM -> 2:41 PM
+    if (b[0] == '0') memmove(b, b + 1, strlen(b));
     char *z = strstr(b, " 0"); if (z && z[2] >= '1' && z[2] <= '9' && z[3] == ':') memmove(z + 1, z + 2, strlen(z + 1));
 }
 static const char *reset_reason_str(int r)
@@ -246,7 +246,7 @@ static void ev_fmt_val(const ev_t *e, float v, char *b, size_t n)
     }
 }
 
-// ---- e-mail text ----
+
 static void ev_readings_line(char *b, size_t n)
 {
     if (s_valid) snprintf(b, n, "%.1f F, %.0f%% RH, %.2f inHg, air %s, smoke %s", C2F(s_temp), s_hum, hpa2inHg(s_pres),
@@ -308,7 +308,7 @@ static void ev_mqtt(const ev_t *e, const char *state)
     esp_mqtt_client_publish(mqtt_client, "sentry/" NODE_ID "/event", j, 0, 1, 0);
 }
 
-// ---- raise / clear ----
+
 static int ev_raise_at(int ty, int sev, float val, uint32_t t, bool sync)
 {
     int slot = ev_head;
@@ -346,7 +346,7 @@ static void ev_clear(int ty)
     ev_mqtt(e, "cleared");
     if ((e->flags & EVF_MAILED) && email_resolved_on()) ev_email(e, true);
 }
-// condition with debounce; sev may rise while active (e.g. 86 F warning -> 95 F critical)
+
 static void ev_cond(int ty, bool cond, bool clear_cond, float val, int raise_ms, int clear_ms, int sev)
 {
     ev_act_t *a = &ev_act[ty];
@@ -360,7 +360,7 @@ static void ev_cond(int ty, bool cond, bool clear_cond, float val, int raise_ms,
     if (e && e->type == ty) {
         float pk = EVI[ty].low_worse ? fminf(e->peak, val) : fmaxf(e->peak, val);
         if (pk != e->peak) { e->peak = pk; ev_ver++; }
-        if (sev > e->sev && cond) {                          // escalation: treat like a new alert
+        if (sev > e->sev && cond) {
             e->sev = sev; ev_mark(true);
             ui_ev_notify(a->slot);
             if (email_on_for(sev)) { e->flags |= EVF_MAILED; ev_last_mail_ms[ty] = now; ev_email(e, false); }
@@ -369,7 +369,7 @@ static void ev_cond(int ty, bool cond, bool clear_cond, float val, int raise_ms,
     if (clear_cond) { if (!a->clr_since) a->clr_since = now; if (now - a->clr_since >= clear_ms) ev_clear(ty); }
     else a->clr_since = 0;
 }
-// momentary event with a cool-down so it does not repeat every sample
+
 static void ev_oneshot(int ty, int sev, float val, int cooldown_ms)
 {
     ev_act_t *a = &ev_act[ty];
@@ -393,15 +393,15 @@ static int ev_worst_active(void)
     return w;
 }
 
-// ---- the watcher (called every 500 ms from the main loop) ----
+
 static int boot_reason = -1;
 static void alerts_eval(void)
 {
     int64_t now = ev_ms();
     uint32_t up = (uint32_t)(now / 1000);
-    if (up < 20) return;                                  // let everything settle after boot
+    if (up < 20) return;
 
-    // unexpected restart: logged once the clock is known (or after 90 s), stamped with the boot time
+
     if (boot_reason < 0) {
         int r = esp_reset_reason();
         boot_reason = (r == ESP_RST_BROWNOUT || r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? r : 0;
@@ -419,7 +419,7 @@ static void alerts_eval(void)
         ev_cond(EV_WARM_LONG, f > 82, f < 80, f, 3 * 3600000, 600000, SEV_WARN);
         ev_cond(EV_HUM_HIGH, h > 70, h < 68, h, 60000, 120000, h > 80 ? SEV_CRIT : SEV_WARN);
         ev_cond(EV_HUM_LOW, h < 20, h > 22, h, 60000, 120000, SEV_WARN);
-        // spikes: compare with 5 minutes ago (one sample every 30 s)
+
         static float st[11], sh[11];
         static int sn = 0;
         static int64_t last = 0;
@@ -433,7 +433,7 @@ static void alerts_eval(void)
                 if (fabsf(dH) >= 10.0f) ev_oneshot(EV_HUM_SPIKE, SEV_WARN, dH, 15 * 60000);
             }
         }
-        // storm watch: pressure every 15 min, compare with 3 h ago
+
         static float sp[13];
         static int pn = 0;
         static int64_t plast = 0;
@@ -449,9 +449,9 @@ static void alerts_eval(void)
     bool smoke_on = smoke_state == SMOKE_OK && smoke_alarm;
     ev_cond(EV_SMOKE, smoke_on, !smoke_alarm, (float)smoke_pct, 0, 60000, SEV_CRIT);
     int lvl = smoke_alarm_level();
-    (void)lvl;   // smoke is yes / no now - any detection is the alarm itself, no separate "rising" warning
+    (void)lvl;
     ev_cond(EV_SMOKE_RISING, false, true, 0, 20000, 60000, SEV_WARN);
-    // the node's own health
+
     ev_cond(EV_BME_LOST, bme_state == BME_LOST || (bme_state == BME_NOT_FOUND && up > 60), bme_state == BME_OK, 0, 30000, 10000, SEV_WARN);
     static bool mq_seen = false;
     if (smoke_state != SMOKE_NOT_CONNECTED) mq_seen = true;
@@ -462,19 +462,19 @@ static void alerts_eval(void)
     ev_cond(EV_HUB_DOWN, mqtt_uri[0] && wifi_conn && !mqtt_conn && up > 60, mqtt_conn || !mqtt_uri[0], 0, 120000, 10000, SEV_WARN);
     float kb = heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0f;
     ev_cond(EV_LOW_MEM, kb < 20, kb > 30, kb, 30000, 60000, SEV_WARN);
-    // momentary events close themselves after 10 minutes
+
     for (int i = 1; i < EV_COUNT; i++) if (EVI[i].oneshot && ev_act[i].on && now - ev_act[i].raised_ms > 600000) ev_clear(i);
-    // write the log out at most once a minute (flash wear)
+
     if (ev_dirty && now - ev_dirty_ms > 60000) { ev_dirty_ms = 0; ev_save(); }
 }
 
-// ---- preventive maintenance ----
-typedef struct { int type, n24, n7, urgency, hour; } maint_t;   // urgency 2 = step in now, 1 = this week
+
+typedef struct { int type, n24, n7, urgency, hour; } maint_t;
 static int maint_list(maint_t *out, int max)
 {
     int n = 0;
     for (int ty = 1; ty < EV_COUNT && n < max; ty++) {
-        if (ty == EV_PRES_DROP) continue;                       // weather, not a fault
+        if (ty == EV_PRES_DROP) continue;
         int n24 = ev_recent(ty, 86400), n7 = ev_recent(ty, 7 * 86400);
         bool crit_now = ev_act[ty].on && ev_slot(ev_act[ty].slot) && ev_slot(ev_act[ty].slot)->sev >= SEV_CRIT;
         int u = 0;

@@ -1,0 +1,20 @@
+{
+  "source_archive": "SD Rev Main Board.fbrd",
+  "archive_sha256": "0a399c13306f8fb9936e223998e0c71d9947be164418d337bc648d00c1d87abb",
+  "board_file": "Sentry-Main-Board.brd",
+  "board_sha256": "93c40920abce7939109506a37dd2bf06d82e5b48360f59b99a95dc34a858b771",
+  "eagle_version": "9.7.0",
+  "placed_components": 97,
+  "signals": 98,
+  "contact_references": 357,
+  "routed_segments": 1012,
+  "routes_by_layer": {
+    "Top": 777,
+    "Bottom": 235
+  },
+  "vias": 132,
+  "copper_pour_objects": 3,
+  "outline_width_mm": 160.0,
+  "outline_height_mm": 135.56,
+  "status": "Supplied board revision; no new DRC/ERC, schematic review or fabrication verification performed."
+}

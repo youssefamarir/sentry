@@ -1,0 +1,6 @@
+*.fbrd binary
+*.brd text eol=lf -whitespace
+*.csv text eol=lf
+*.json text eol=lf
+*.svg text eol=lf
+*.py text eol=lf

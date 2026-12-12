@@ -18,7 +18,12 @@ Built for UCF Senior Design (EEL 4914, Group 2). Written in C on ESP-IDF with Pl
 
 ## Hardware
 
-SENTRY custom PCB (ESP32-S3-WROOM-1-N16R8), BME688, MQ-2, 1.28" GC9A01 round LCD with CST816S touch, W5500 Ethernet.
+SENTRY custom PCB (ESP32-S3-WROOM-1-N16R8), BME688, MQ-2 and W5500 Ethernet.
+The firmware configuration below targets the ST7796S display and XPT2046 touch;
+the original prototype used a GC9A01/CST816S round display. The supplied PCB
+revision and its connector labels are documented separately in
+[hardware/main-board](../hardware/main-board/README.md); confirm the selected
+board/display revision against the pin table before assembly.
 
 | Device | Bus | Pins / address |
 |---|---|---|

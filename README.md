@@ -8,7 +8,7 @@ I designed and prototyped the hardware, wrote the ESP32-S3 firmware and LVGL tou
 
 ## Hardware in operation
 
-> **Privacy note** — Black boxes hide Wi-Fi and device names, network addresses, connection settings and administrator status for privacy. The sensor readings are unchanged.
+> **Privacy note** — Black boxes hide Wi-Fi and device names, network addresses, connection settings and administrator status. The sensor readings are unchanged.
 
 [![SENTRY central hub and sensor node beside a reference display](docs/photos/hub-and-node.png)](docs/photos/hub-and-node.png)
 
@@ -25,8 +25,7 @@ These side-by-side readings are spot checks. They do not establish sensor accura
 
 During the demonstration, the touchscreen displayed **CRITICAL – SMOKE DETECTED**. SENTRY is an environmental monitoring project and does not replace a certified smoke alarm.
 
-
-## Web dashboard
+## Dashboard
 
 The images below show the [node web app](node/web/app.html) running offline with sample data. They illustrate the interface and do not represent measurements from a live installation.
 

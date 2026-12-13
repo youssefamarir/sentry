@@ -38,6 +38,15 @@ The [LVGL implementation](node/src/ui_v6.inc) defines 16 pages on the device.
   SQLite store, a PyQt5 touchscreen dashboard, and a Flask web dashboard. New nodes
   appear automatically when they start publishing.
 
+## Build history
+
+| Version | When | Hardware | What it proved |
+| --- | --- | --- | --- |
+| Prototype | Jan 2026 | Waveshare ESP32-S3-ETH, 1.28" GC9A01 round touchscreen (CST816S touch), external BME688 | Sensor readings, W5500 Ethernet and Wi-Fi together, LLDP/CDP switch discovery and MQTT to the hub |
+| Current | 2026 | Custom main board (ESP32-S3-WROOM-1), 4" ST7796S display with XPT2046 touch, BME688, MQ-2 smoke sensor, PoE and battery power | The full node: 16-page UI, smoke sensing, alerts, 30-day history and the web dashboard |
+
+The prototype board was later reused for [Net Ghost](https://github.com/youssefamarir/net-ghost), a handheld network tester built on the same firmware base.
+
 ## Custom main-board PCB
 
 ![SENTRY main-board routing overview](hardware/main-board/images/routing-overview.svg)

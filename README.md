@@ -1,14 +1,31 @@
-# SENTRY — Smart Environmental & Network Threat Monitoring
+# SENTRY | Network room monitor
 
-SENTRY watches the network closets (IDF/MDF rooms) that a building's switches and
-servers live in — rooms that are usually hot, closed, and unmonitored. An ESP32-S3
-sensor node sits in the rack, tracks the environment, works out which switch and port
-it is plugged into, and reports to a Raspberry Pi hub. A technician sees a problem
-before the equipment fails.
+I built SENTRY to answer two questions when a network room heats up. How quickly is the temperature changing, and which switch is the sensor connected to?
 
-Built for **UCF Senior Design (EEL 4914, Group 2)**. The repository includes the
-sensor-node firmware, Raspberry Pi hub software and the team's custom PCB design
-assets, following the earlier solo prototype.
+I designed and prototyped the hardware, wrote the ESP32-S3 firmware and LVGL touchscreen interface, and built the Raspberry Pi software for data collection, storage and display. This is my personal build.
+
+## Dashboard
+
+The images below show the [node web app](node/web/app.html) running offline with sample data. They illustrate the interface and do not represent measurements from a live installation.
+
+![Overview with temperature, humidity, air quality, smoke, pressure and Wi-Fi cards](overview.png)
+
+The Network tab puts connection details beside the Wi-Fi selector and diagnostic controls.
+
+![Network screen with demonstration connection details](network.png)
+
+## Touchscreen
+
+The [LVGL implementation](node/src/ui_v6.inc) defines 16 pages on the device.
+
+| Task | Pages |
+| --- | --- |
+| Check room status | Home, Warnings |
+| Inspect sensor readings | Temperature, Humidity, Pressure, Air quality, Smoke |
+| Trace a connection | Ethernet, Switch, Wi-Fi, Hub |
+| Configure and maintain the node | Email alerts, Tools, Settings, Calibration, System |
+
+[Portfolio](https://youssefamarir.github.io/#sentry) · [Firmware](node/) · [Hub software](hub/) · [PCB files](hardware/main-board/)
 
 ## How it works
 
@@ -53,9 +70,3 @@ See [hardware files, inventory and opening instructions](hardware/main-board/REA
 Nothing secret is committed. The node reads Wi-Fi, MQTT and the weather key from
 `node/src/secrets.h` (copy `secrets.example.h`), and the hub reads the weather key
 from the `OWM_API_KEY` environment variable. Both are git-ignored / default to off.
-
-## My role
-
-I developed the sensor-node firmware and the LVGL touchscreen interface, and built the
-Raspberry Pi hub software (ingest, storage, and both dashboards). SENTRY is a UCF
-Senior Design Group 2 project; hardware and PCB work was shared with the team.

@@ -1,6 +1,6 @@
 # SENTRY main-board PCB
 
-Custom main-board design for the UCF Senior Design SENTRY project, Group 2.
+Custom main-board design for my SENTRY monitor.
 The original supplied file is preserved byte-for-byte. Its embedded EAGLE board
 was extracted without modifying nets, placement, routing, footprints or rules.
 
@@ -75,6 +75,3 @@ The check compares the extracted board against the archive, resolves every
 contact reference to an existing footprint pad and verifies the generated
 inventory, net list, summary, image and hashes. It is a file-integrity and
 documentation check, not an electrical DRC/ERC tool.
-
-SENTRY hardware and PCB work is shared with the Senior Design team. Youssef's
-software contributions are described in the repository's main README.

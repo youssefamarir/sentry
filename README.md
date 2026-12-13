@@ -1,8 +1,8 @@
-# SENTRY | Network room monitor
+# SENTRY | Communications Closet Environmental Monitor
 
 **Skills shown:** ESP32-S3 firmware in C (ESP-IDF), I2C and SPI drivers, Ethernet and Wi-Fi, LLDP/CDP parsing, MQTT, LVGL touchscreen UI, PCB design, Python back end on a Raspberry Pi.
 
-I built SENTRY to answer two questions when a network room heats up. How quickly is the temperature changing, and which switch is the sensor connected to?
+I built SENTRY to answer two questions when a communications closet heats up. How quickly is the temperature changing, and which switch is the sensor connected to?
 
 I designed and prototyped the hardware, wrote the ESP32-S3 firmware and LVGL touchscreen interface, and built the Raspberry Pi software for data collection, storage and display. This is my personal build.
 

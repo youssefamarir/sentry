@@ -6,7 +6,27 @@ I built SENTRY to answer two questions when a communications closet heats up. Ho
 
 I designed and prototyped the hardware, wrote the ESP32-S3 firmware and LVGL touchscreen interface, and built the Raspberry Pi software for data collection, storage and display. This is my personal build.
 
-## Dashboard
+## Hardware in operation
+
+> **Privacy note** — Black boxes hide Wi-Fi and device names, network addresses, connection settings and administrator status for privacy. The sensor readings are unchanged.
+
+[![SENTRY central hub and sensor node beside a reference display](docs/photos/hub-and-node.png)](docs/photos/hub-and-node.png)
+
+The Raspberry Pi hub (top) and ESP32-S3 node (bottom) both show **80.2 °F and 54% relative humidity**. The separate meter in front shows the same values.
+
+| Inside the sensor node | Humidity warning |
+| --- | --- |
+| [![Open enclosure showing the powered PCB and display wiring](docs/photos/inside-node.png)](docs/photos/inside-node.png) | [![Node showing a high-humidity forecast next to a separate meter](docs/photos/humidity-warning.png)](docs/photos/humidity-warning.png) |
+| The open enclosure shows the custom PCB, battery holder, Ethernet connector and wiring to the front panel. | The node displays 79.1 °F and 62% RH, alongside a forecast of high humidity in about nine minutes. The meter reads 79.1 °F and 61% RH. |
+
+These side-by-side readings are spot checks. They do not establish sensor accuracy across the full operating range.
+
+[![SENTRY touchscreen displaying a critical smoke alert](docs/photos/smoke-alert.png)](docs/photos/smoke-alert.png)
+
+During the demonstration, the touchscreen displayed **CRITICAL – SMOKE DETECTED**. SENTRY is an environmental monitoring project and does not replace a certified smoke alarm.
+
+
+## Web dashboard
 
 The images below show the [node web app](node/web/app.html) running offline with sample data. They illustrate the interface and do not represent measurements from a live installation.
 
